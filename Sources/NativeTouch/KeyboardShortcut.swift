@@ -33,12 +33,50 @@ struct KeyboardShortcut: Equatable {
         return of(action, in: hotKeys as? [String: Any] ?? [:])
     }
 
+    struct Stroke: Equatable {
+        let keyCode: CGKeyCode
+        let isDown: Bool
+        /// A modifier key changes the flags. It has no key down or key up event.
+        let isModifier: Bool
+        let flags: CGEventFlags
+    }
+
+    // The order of the modifier keys as a person presses them, with the bit that tells the left key of the pair.
+    private static let modifierKeys: [(mask: CGEventFlags, keyCode: CGKeyCode, leftKey: UInt64)] = [
+        (.maskControl, 59, 0x1), (.maskAlternate, 58, 0x20), (.maskShift, 56, 0x2), (.maskCommand, 55, 0x8),
+    ]
+    private static let nonCoalesced = CGEventFlags(rawValue: 0x100)
+    private static let arrowKeys: ClosedRange<CGKeyCode> = 123...126
+
+    /// The same events as a keyboard sends. macOS ignored an arrow key event that had only the Control flag,
+    /// and it ignored the same event with the Control key down as a key down event.
+    var strokes: [Stroke] {
+        let modifiers = Self.modifierKeys.filter { flags.contains($0.mask) }
+        var others = flags.subtracting(CGEventFlags(Self.modifierKeys.map(\.mask)))
+        // A keyboard sets the function flag on each arrow key, but System Settings does not store it in the shortcut.
+        if Self.arrowKeys.contains(keyCode) { others.insert(.maskSecondaryFn) }
+        var held = Self.nonCoalesced
+        var strokes: [Stroke] = []
+        for modifier in modifiers {
+            held.formUnion([modifier.mask, CGEventFlags(rawValue: modifier.leftKey)])
+            strokes.append(Stroke(keyCode: modifier.keyCode, isDown: true, isModifier: true, flags: held))
+        }
+        strokes.append(Stroke(keyCode: keyCode, isDown: true, isModifier: false, flags: held.union(others)))
+        strokes.append(Stroke(keyCode: keyCode, isDown: false, isModifier: false, flags: held.union(others)))
+        for modifier in modifiers.reversed() {
+            held.subtract([modifier.mask, CGEventFlags(rawValue: modifier.leftKey)])
+            strokes.append(Stroke(keyCode: modifier.keyCode, isDown: false, isModifier: true, flags: held))
+        }
+        return strokes
+    }
+
     /// Needs the Accessibility permission, which the app already has for the Dock taps.
     func post() {
         let source = CGEventSource(stateID: .hidSystemState)
-        for isDown in [true, false] {
-            let event = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: isDown)
-            event?.flags = flags
+        for stroke in strokes {
+            let event = CGEvent(keyboardEventSource: source, virtualKey: stroke.keyCode, keyDown: stroke.isDown)
+            if stroke.isModifier { event?.type = .flagsChanged }
+            event?.flags = stroke.flags
             event?.post(tap: .cghidEventTap)
         }
     }

@@ -31,3 +31,29 @@ private let hotKeys: [String: Any] = [
     #expect(KeyboardShortcut.of(.missionControl, in: [:]) == KeyboardShortcut(keyCode: 126, flags: controlArrow))
     #expect(KeyboardShortcut.of(.appExpose, in: [:]) == KeyboardShortcut(keyCode: 125, flags: controlArrow))
 }
+
+/// The flags that a keyboard gives for Control-Right Arrow: the left Control bit, the numeric pad and function flags on the arrow,
+/// and the non-coalesced bit on each event.
+@Test func controlArrowGivesTheEventsOfAKeyboard() {
+    typealias Stroke = KeyboardShortcut.Stroke
+    #expect(KeyboardShortcut(keyCode: 124, flags: controlArrow).strokes == [
+        Stroke(keyCode: 59, isDown: true, isModifier: true, flags: CGEventFlags(rawValue: 0x40101)),
+        Stroke(keyCode: 124, isDown: true, isModifier: false, flags: CGEventFlags(rawValue: 0xa40101)),
+        Stroke(keyCode: 124, isDown: false, isModifier: false, flags: CGEventFlags(rawValue: 0xa40101)),
+        Stroke(keyCode: 59, isDown: false, isModifier: true, flags: CGEventFlags(rawValue: 0x100)),
+    ])
+}
+
+@Test func modifierKeysComeUpInTheReverseOrder() {
+    typealias Stroke = KeyboardShortcut.Stroke
+    let control = CGEventFlags(rawValue: 0x40101)
+    let both = CGEventFlags(rawValue: 0x140109)
+    #expect(KeyboardShortcut(keyCode: 17, flags: [.maskControl, .maskCommand]).strokes == [
+        Stroke(keyCode: 59, isDown: true, isModifier: true, flags: control),
+        Stroke(keyCode: 55, isDown: true, isModifier: true, flags: both),
+        Stroke(keyCode: 17, isDown: true, isModifier: false, flags: both),
+        Stroke(keyCode: 17, isDown: false, isModifier: false, flags: both),
+        Stroke(keyCode: 55, isDown: false, isModifier: true, flags: control),
+        Stroke(keyCode: 59, isDown: false, isModifier: true, flags: CGEventFlags(rawValue: 0x100)),
+    ])
+}
