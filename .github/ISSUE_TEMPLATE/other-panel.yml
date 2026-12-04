@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         TouchBind is tested only with the panels in the README list.
-        Connect your panel. Then open the TouchBind menu and click Copy Diagnostic Info.
+        Connect your panel. Then open About TouchBind from the TouchBind menu, and click Copy under the diagnostic info.
   - type: input
     id: model
     attributes:
@@ -39,7 +39,7 @@ body:
     id: diagnostics
     attributes:
       label: Diagnostic info
-      description: Paste the text from Copy Diagnostic Info.
+      description: Paste the diagnostic info from the About TouchBind window.
       render: text
     validations:
       required: true

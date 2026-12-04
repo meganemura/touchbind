@@ -15,6 +15,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var item: NSStatusItem!
     private var canListen = false
     private var canPress = false
+    private lazy var about = AboutWindow(name: name)
 
     func applicationDidFinishLaunching(_: Notification) {
         log("launched")
@@ -124,7 +125,6 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let launchAtLogin = menu.addItem(withTitle: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
         launchAtLogin.target = self
         launchAtLogin.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        menu.addItem(withTitle: "Copy Diagnostic Info", action: #selector(copyDiagnosticInfo), keyEquivalent: "").target = self
         menu.addItem(withTitle: "About \(name)", action: #selector(showAbout), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit \(name)", action: #selector(NSApplication.terminate), keyEquivalent: "q")
     }
@@ -144,26 +144,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
     }
 
-    /// For a person who reports another panel.
-    @objc private func copyDiagnosticInfo() {
-        let info = DiagnosticInfo.collect(app: name, status: status, isBound: lifecycle.bound)
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(info.text, forType: .string)
-        log("copied diagnostic info")
-    }
-
     private func openPrivacyPane(_ pane: String) {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!)
     }
 
-    /// An accessory app stays behind other windows unless it comes to the front first.
+    /// The diagnostic info is collected each time, so it shows the panel and the screens as they are now.
     @objc private func showAbout() {
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.orderFrontStandardAboutPanel(options: [
-            .credits: NSAttributedString(
-                string: "Touch on Mac for a USB touch panel.",
-                attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor]),
-        ])
+        about.show(diagnostics: DiagnosticInfo.collect(app: name, status: status, isBound: lifecycle.bound).text)
     }
 }
 

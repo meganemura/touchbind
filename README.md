@@ -13,7 +13,7 @@ The Dock ignores the touches of the tested panel, so TouchBind opens the Dock it
 | Acer PM161QT A1 | 27.2.1 |
 
 Other panels are untested.
-To report another panel, click Copy Diagnostic Info in the TouchBind menu.
+To report another panel, open About TouchBind from the TouchBind menu, and click Copy under the diagnostic info.
 Then open an issue with the ["Another panel" template](https://github.com/meganemura/touchbind/issues/new?template=other-panel.yml) and paste the text.
 
 ## Requirements

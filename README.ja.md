@@ -13,7 +13,7 @@ Dock は動作確認済みのパネルのタッチを無視するので、Dock �
 | Acer PM161QT A1 | 27.2.1 |
 
 ほかのパネルは試していません。
-ほかのパネルを報告するときは、TouchBind のメニューで Copy Diagnostic Info を選んでください。
+ほかのパネルを報告するときは、TouchBind のメニューから About TouchBind を開き、診断情報の下の Copy を押してください。
 そのあと [「Another panel」のテンプレート](https://github.com/meganemura/touchbind/issues/new?template=other-panel.yml)で issue を開き、コピーした文字列を貼ってください。
 
 ## 必要なもの

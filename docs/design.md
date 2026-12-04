@@ -9,6 +9,7 @@
 | `TapDetector` | Find taps in the finger frames |
 | `DockItem` | Press the Dock item under a tap |
 | `Diagnostics` | Collect the USB digitizers and the screens, and write them as text for an issue about another panel |
+| `AboutWindow` | Show the version and the diagnostic info, and copy the text that the person sees |
 | `main.swift` | Run the effects of `Lifecycle` and show the state in the menu bar |
 
 All parts are in `Sources/NativeTouch`.
