@@ -104,6 +104,35 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// Each phase has its own shape as well as its own color, so the state is clear without color.
+    private var statusImage: NSImage? {
+        // A filled symbol has two layers, and its mark must stay white to show on the colored shape.
+        let (symbol, colors): (String, [NSColor]) = switch lifecycle.phase {
+        case .waitingForPermission: ("lock.fill", [.systemOrange])
+        case .noPanel: ("cable.connector.slash", [.secondaryLabelColor])
+        case .noDisplay: ("display.trianglebadge.exclamationmark", [.systemYellow])
+        case .connecting: ("arrow.triangle.2.circlepath", [.systemOrange])
+        case .active: ("checkmark.circle.fill", [.white, .systemGreen])
+        case .failed: ("xmark.octagon.fill", [.white, .systemRed])
+        }
+        return NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: colors))
+    }
+
+    private func statusView() -> NSView {
+        // A fixed width keeps the text of every state at the same place.
+        let icon = NSImageView(image: statusImage ?? NSImage())
+        icon.widthAnchor.constraint(equalToConstant: 18).isActive = true
+        let label = NSTextField(labelWithString: status)
+        label.font = .menuFont(ofSize: 0)
+        label.textColor = .secondaryLabelColor
+        let row = NSStackView(views: [icon, label])
+        row.spacing = 6
+        row.edgeInsets = NSEdgeInsets(top: 3, left: 14, bottom: 3, right: 14)
+        row.frame.size = row.fittingSize
+        return row
+    }
+
     /// A dimmed icon is hard to find in a full menu bar, so the state changes the shape and keeps full strength.
     private func showPhase() {
         let isOn = lifecycle.phase == .active || lifecycle.phase == .connecting
@@ -115,7 +144,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        menu.addItem(withTitle: status, action: nil, keyEquivalent: "")
+        // A disabled item would dim the colored icon, so the status is a view that the menu cannot select.
+        let statusItem = NSMenuItem()
+        statusItem.view = statusView()
+        menu.addItem(statusItem)
         if !canListen || !canPress {
             menu.addItem(.separator())
             if !canListen { menu.addItem(withTitle: "Allow Input Monitoring…", action: #selector(openInputMonitoring), keyEquivalent: "").target = self }
