@@ -230,8 +230,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func showPhase() {
         let isOn = lifecycle.phase == .active || lifecycle.phase == .connecting
         // The hand leaves its upper right empty, so at the default size it looks smaller and farther from its neighbors.
+        // At 15 points the image is 20 points high, and the menu bar of the other display cuts its top and bottom.
         item.button?.image = NSImage(systemSymbolName: isOn ? "hand.tap.fill" : "hand.tap", accessibilityDescription: "\(name): \(status)")?
-            .withSymbolConfiguration(.init(pointSize: 15, weight: .regular))
+            .withSymbolConfiguration(.init(pointSize: 14, weight: .regular))
         item.button?.toolTip = "\(name): \(status)"
     }
 
