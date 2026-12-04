@@ -40,10 +40,13 @@ All parts are in `Sources/NativeTouch`.
   The Dock does these actions for keyboard shortcuts, so the app posts the shortcut that the person set,
   or the shortcut that macOS gives an entry without a value. When the person turned the shortcut off,
   the app posts nothing and logs one line. Swipe between pages has no shortcut that all apps share, so it is out of scope.
-- **One swipe for each touch sequence.** `SwipeDetector` decides once, when the centroid of the fingers moves more than
-  120 points on one axis. A diagonal move, a lift before that point, or a fifth finger gives no swipe,
-  because a wrong Space change is worse than a missed one. A finger that lands before that point starts the sequence again,
-  because the fingers of a four-finger swipe seldom land in the same frame.
+- **One swipe for each touch sequence, decided at the lift.** The tested panel loses the fingers of a moving hand again and
+  again, and gives a finger that comes back a new ID. Three fingers are often down together only for a moment.
+  So `SwipeDetector` takes the most fingers that were down together as the count of the swipe, and adds up the mean step
+  of the fingers that stay down from one frame to the next, while two or more are down. When the last finger lifts,
+  a move of more than 120 points on one axis gives a swipe. A diagonal move, a shorter move, or a fifth finger gives none,
+  because a wrong Space change is worse than a missed one. A hand that moves back before it lifts gives none, as on the trackpad.
+  The move starts again when more fingers land, because a hand lands one finger at a time.
   A swipe gives no Dock tap, because `TapDetector` ignores a sequence with a second finger.
 - **Log to os_log.** The app writes no log file. The log has state changes and gesture actions only, and never finger positions.
 - **Ad hoc signature by default.** The script picked the first Apple Development identity before,

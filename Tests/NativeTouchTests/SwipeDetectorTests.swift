@@ -28,11 +28,11 @@ func swipeGivesItsFingersAndDirection(fingers: (count: Int, kind: Swipe.FingerCo
     #expect(slide(&detector, fingers: fingers.count, by: move.dx, move.dy) == [Swipe(fingers: fingers.kind, direction: move.0)])
 }
 
-@Test func firesDuringTheMoveAndNotAtTheLift() {
+@Test func firesAtTheLiftAndNotDuringTheMove() {
     var detector = SwipeDetector()
     #expect(detector.update(hand(3, at: 500, 500)) == nil)
-    #expect(detector.update(hand(3, at: 500 - SwipeDetector.distance, 500)) == nil)
-    #expect(detector.update(hand(3, at: 499 - SwipeDetector.distance, 500)) == Swipe(fingers: .three, direction: .left))
+    #expect(detector.update(hand(3, at: 200, 500)) == nil)
+    #expect(detector.update([]) == Swipe(fingers: .three, direction: .left))
 }
 
 @Test func shortMoveGivesNoSwipe() {
@@ -40,18 +40,18 @@ func swipeGivesItsFingersAndDirection(fingers: (count: Int, kind: Swipe.FingerCo
     #expect(slide(&detector, fingers: 3, by: 0, -110).isEmpty)
 }
 
-@Test func diagonalMoveGivesNoSwipeEvenIfItTurnsLater() {
+@Test func diagonalMoveGivesNoSwipe() {
     var detector = SwipeDetector()
     _ = detector.update(hand(3, at: 500, 500))
-    #expect(detector.update(hand(3, at: 630, 600)) == nil)
-    #expect(detector.update(hand(3, at: 900, 600)) == nil)
+    _ = detector.update(hand(3, at: 650, 620))
     #expect(detector.update([]) == nil)
 }
 
 @Test func moveJustDominantEnoughGivesASwipe() {
     var detector = SwipeDetector()
     _ = detector.update(hand(4, at: 500, 500))
-    #expect(detector.update(hand(4, at: 500 + 150, 500 + 100)) == Swipe(fingers: .four, direction: .right))
+    _ = detector.update(hand(4, at: 500 + 150, 500 + 100))
+    #expect(detector.update([]) == Swipe(fingers: .four, direction: .right))
 }
 
 @Test func twoOrFiveFingersGiveNoSwipe() {
@@ -66,7 +66,7 @@ func swipeGivesItsFingersAndDirection(fingers: (count: Int, kind: Swipe.FingerCo
     #expect(slide(&detector, fingers: 3, by: 0, 0).isEmpty)
 }
 
-/// The fingers spread from the centroid, so the centroid stays.
+/// The fingers spread from the centroid, so the mean step is zero.
 @Test func pinchGivesNoSwipe() {
     var detector = SwipeDetector()
     let center = CGPoint(x: 500, y: 500)
@@ -77,15 +77,16 @@ func swipeGivesItsFingersAndDirection(fingers: (count: Int, kind: Swipe.FingerCo
         }
         #expect(detector.update(fingers) == nil)
     }
+    #expect(detector.update([]) == nil)
 }
 
-@Test func firesOnceForEachSequence() {
+/// As on the trackpad, a hand that moves back before it lifts changes nothing.
+@Test func moveBackBeforeTheLiftGivesNoSwipe() {
     var detector = SwipeDetector()
     _ = detector.update(hand(3, at: 500, 500))
-    #expect(detector.update(hand(3, at: 300, 500)) == Swipe(fingers: .three, direction: .left))
-    #expect(detector.update(hand(3, at: 100, 500)) == nil)
-    #expect(detector.update(hand(3, at: 500, 500)) == nil)
-    #expect(detector.update(hand(3, at: 900, 500)) == nil)
+    _ = detector.update(hand(3, at: 200, 500))
+    _ = detector.update(hand(3, at: 500, 500))
+    #expect(detector.update([]) == nil)
 }
 
 @Test func newSequenceAfterAllFingersLiftCanFireAgain() {
@@ -97,51 +98,55 @@ func swipeGivesItsFingersAndDirection(fingers: (count: Int, kind: Swipe.FingerCo
 @Test func fingerOrderInTheFrameDoesNotMatter() {
     var detector = SwipeDetector()
     _ = detector.update(hand(4, at: 500, 500))
-    #expect(detector.update(hand(4, at: 500, 400).reversed()) == nil)
-    #expect(detector.update([2, 0, 3, 1].map { hand(4, at: 500, 300)[$0] }) == Swipe(fingers: .four, direction: .up))
+    _ = detector.update(hand(4, at: 500, 400).reversed())
+    _ = detector.update([2, 0, 3, 1].map { hand(4, at: 500, 300)[$0] })
+    #expect(detector.update([]) == Swipe(fingers: .four, direction: .up))
 }
 
 @Test func fingersThatLandOneByOneGiveAFourFingerSwipe() {
     var detector = SwipeDetector()
     for count in 1...4 { #expect(detector.update(Array(hand(4, at: 500, 500).prefix(count))) == nil) }
-    #expect(detector.update(hand(4, at: 500, 700)) == Swipe(fingers: .four, direction: .down))
+    _ = detector.update(hand(4, at: 500, 700))
+    #expect(detector.update([]) == Swipe(fingers: .four, direction: .down))
 }
 
-@Test func fourthFingerAfterTheSwipeChangesNothing() {
+/// A hand lands one finger at a time, so the move before the last finger lands is not part of the swipe.
+@Test func moveBeforeTheLastFingerLandsDoesNotCount() {
     var detector = SwipeDetector()
-    _ = detector.update(Array(hand(4, at: 500, 500).prefix(3)))
-    #expect(detector.update(Array(hand(4, at: 700, 500).prefix(3))) == Swipe(fingers: .three, direction: .right))
-    #expect(detector.update(hand(4, at: 700, 500)) == nil)
-    #expect(detector.update(hand(4, at: 900, 500)) == nil)
+    _ = detector.update(Array(hand(3, at: 500, 500).prefix(2)))
+    _ = detector.update(Array(hand(3, at: 800, 500).prefix(2)))
+    _ = detector.update(hand(3, at: 800, 500))
+    #expect(detector.update([]) == nil)
 }
 
-/// The tested panel drops one contact of a moving hand for a few frames.
-@Test func droppedFingerKeepsTheSequence() {
+/// Taken from the tested panel: one finger stays down, the others lift and land again with new IDs,
+/// and three fingers are down together only for a moment.
+@Test func handThatTheTestedPanelKeepsLosingGivesASwipe() {
+    var detector = SwipeDetector()
+    let frames: [[(Int, Double)]] = [
+        [(0, 400), (1, 340), (2, 300)], [(1, 340), (2, 300)], [(2, 302)], [(0, 420), (2, 310)], [(0, 440), (2, 340)],
+        [(2, 360)], [(3, 520), (2, 380)], [(3, 560), (2, 420)], [(3, 600), (2, 460)], [(3, 640), (4, 700), (2, 500)],
+        [(3, 680), (2, 540)], [(2, 560)],
+    ]
+    for frame in frames {
+        #expect(detector.update(frame.map { Finger(id: $0.0, point: CGPoint(x: $0.1, y: 500)) }) == nil)
+    }
+    #expect(detector.update([]) == Swipe(fingers: .three, direction: .right))
+}
+
+/// One finger that moves alone is a drag, not a swipe.
+@Test func oneFingerThatMovesAloneGivesNoSwipe() {
     var detector = SwipeDetector()
     _ = detector.update(hand(3, at: 500, 500))
-    #expect(detector.update(Array(hand(3, at: 560, 500).prefix(2))) == nil)
-    #expect(detector.update(hand(3, at: 600, 500)) == nil)
-    #expect(detector.update(Array(hand(3, at: 700, 500).prefix(2))) == Swipe(fingers: .three, direction: .right))
-}
-
-@Test func fingerThatComesBackWithANewIDDoesNotMoveTheSwipe() {
-    var detector = SwipeDetector()
-    _ = detector.update(hand(3, at: 500, 500))
-    let back = hand(3, at: 500, 500).dropLast() + [Finger(id: 9, point: CGPoint(x: 100, y: 500))]
-    #expect(detector.update(Array(back)) == nil)
-    #expect(detector.update(hand(3, at: 300, 500)) == Swipe(fingers: .three, direction: .left))
-}
-
-@Test func twoLiftedFingersEndTheSequence() {
-    var detector = SwipeDetector()
-    _ = detector.update(hand(4, at: 500, 500))
-    #expect(detector.update(Array(hand(4, at: 500, 500).prefix(2))) == nil)
-    #expect(detector.update(hand(4, at: 800, 500)) == nil)
+    _ = detector.update(Array(hand(3, at: 500, 500).prefix(1)))
+    _ = detector.update(Array(hand(3, at: 900, 500).prefix(1)))
+    #expect(detector.update([]) == nil)
 }
 
 @Test func cancelForgetsTheSequence() {
     var detector = SwipeDetector()
     _ = detector.update(hand(3, at: 500, 500))
+    _ = detector.update(hand(3, at: 200, 500))
     detector.cancel()
-    #expect(detector.update(hand(3, at: 200, 500)) == nil)
+    #expect(detector.update([]) == nil)
 }

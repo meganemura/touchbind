@@ -11,21 +11,17 @@ struct Swipe: Equatable {
     let direction: Direction
 }
 
-/// A sequence starts when the third finger lands. A finger that lands later and before the swipe fires
-/// starts the sequence again with the new fingers, because the fingers of a four-finger swipe seldom land in the same frame.
-/// The tested panel drops one contact of a moving hand for a few frames and can give it a new ID when it comes back,
-/// so the sequence goes on while all its fingers but one are down, and a finger with a new ID that does not add to the count is ignored.
-/// Two lifted fingers before the swipe fires, or a fifth finger, end the sequence without a swipe.
-/// The move is the mean move of the fingers of the sequence that are down, so a dropped finger does not move it.
-/// The direction is decided once, when the move first passes `distance` on one axis.
-/// A diagonal move at that point gives no swipe, even if the fingers turn to one axis later.
+/// A sequence runs from the first finger down to the last finger up, and gives at most one swipe, when it ends.
+/// The tested panel loses the fingers of a moving hand again and again. Often only one or two of three fingers
+/// stay down, and a finger that comes back has a new ID. So the count of a swipe is the most fingers that were down together,
+/// and the move adds up the mean step of the fingers that stay down from one frame to the next, while two or more are down.
+/// The move starts again when more fingers are down together than before, because a hand lands one finger at a time.
+/// A diagonal move, a move shorter than `distance`, or a fifth finger gives no swipe.
 struct SwipeDetector {
     private enum State: Equatable {
-        /// Fewer than three fingers have been down together since all fingers were up.
         case idle
-        /// Where each finger of the sequence was when the sequence started.
-        case tracking([Int: CGPoint])
-        case waitingForAllFingersUp
+        /// The most fingers down together, where the fingers were in the last frame, and the move since the peak.
+        case tracking(peak: Int, last: [Int: CGPoint], move: CGVector)
     }
 
     // In points of the global display space. On the tested panel this is about 2 cm, which a short
@@ -36,47 +32,44 @@ struct SwipeDetector {
 
     private var state = State.idle
 
-    /// Returns a swipe in the frame where its fingers first move far enough.
+    /// Returns a swipe in the frame where the last finger lifts.
     mutating func update(_ fingers: [Finger]) -> Swipe? {
+        let positions = Dictionary(fingers.map { ($0.id, $0.point) }, uniquingKeysWith: { first, _ in first })
         switch state {
         case .idle:
-            begin(fingers)
-        case .tracking(let starts):
-            let down = fingers.filter { starts[$0.id] != nil }
-            if fingers.count > starts.count {
-                begin(fingers)
-            } else if down.count >= starts.count - 1 {
-                let moves = down.map { CGVector(dx: $0.point.x - starts[$0.id]!.x, dy: $0.point.y - starts[$0.id]!.y) }
-                let count = Double(moves.count)
-                return decide(starts.count, move: CGVector(dx: moves.map(\.dx).reduce(0, +) / count, dy: moves.map(\.dy).reduce(0, +) / count))
-            } else {
-                state = fingers.isEmpty ? .idle : .waitingForAllFingersUp
+            if !fingers.isEmpty { state = .tracking(peak: fingers.count, last: positions, move: .zero) }
+            return nil
+        case .tracking(let peak, let last, let move):
+            if fingers.isEmpty {
+                state = .idle
+                return Self.swipe(peak, move: move)
             }
-        case .waitingForAllFingersUp:
-            if fingers.isEmpty { state = .idle }
+            if fingers.count > peak {
+                state = .tracking(peak: fingers.count, last: positions, move: .zero)
+                return nil
+            }
+            let steps = positions.compactMap { id, point in last[id].map { CGVector(dx: point.x - $0.x, dy: point.y - $0.y) } }
+            guard steps.count >= 2 else {
+                state = .tracking(peak: peak, last: positions, move: move)
+                return nil
+            }
+            let count = Double(steps.count)
+            state = .tracking(peak: peak, last: positions, move: CGVector(dx: move.dx + steps.map(\.dx).reduce(0, +) / count,
+                                                                         dy: move.dy + steps.map(\.dy).reduce(0, +) / count))
+            return nil
         }
-        return nil
     }
 
     /// Forgets an open sequence without a swipe, for example when the panel goes away.
     mutating func cancel() { state = .idle }
 
-    private mutating func begin(_ fingers: [Finger]) {
-        switch fingers.count {
-        case 0...2: state = .idle
-        case 3, 4: state = .tracking(Dictionary(fingers.map { ($0.id, $0.point) }, uniquingKeysWith: { first, _ in first }))
-        default: state = .waitingForAllFingersUp
-        }
-    }
-
-    private mutating func decide(_ count: Int, move: CGVector) -> Swipe? {
+    private static func swipe(_ peak: Int, move: CGVector) -> Swipe? {
+        guard peak == 3 || peak == 4 else { return nil }
         let major = max(abs(move.dx), abs(move.dy))
-        guard major > Self.distance else { return nil }
-        state = .waitingForAllFingersUp
-        guard major >= Self.dominance * min(abs(move.dx), abs(move.dy)) else { return nil }
+        guard major > distance, major >= dominance * min(abs(move.dx), abs(move.dy)) else { return nil }
         let direction: Swipe.Direction = abs(move.dx) > abs(move.dy)
             ? (move.dx < 0 ? .left : .right)
             : (move.dy < 0 ? .up : .down)
-        return Swipe(fingers: count == 3 ? .three : .four, direction: direction)
+        return Swipe(fingers: peak == 3 ? .three : .four, direction: direction)
     }
 }
