@@ -46,7 +46,7 @@ All parts are in `Sources/NativeTouch`.
   So `SwipeDetector` takes the most fingers that were down together as the count of the swipe, and adds up the mean step
   of the fingers that stay down from one frame to the next, while two or more are down. The sequence ends when no finger
   lands for 0.2 seconds after the last lift. The panel sends no report while no finger is down, so a timer ends it. Then
-  a move of more than 120 points on one axis gives a swipe. A diagonal move, a shorter move, or a fifth finger gives none,
+  a move of more than 80 points on one axis gives a swipe. A diagonal move, a shorter move, or a fifth finger gives none,
   because a wrong Space change is worse than a missed one. A hand that moves back before it lifts gives none, as on the trackpad.
   The move starts again when more fingers land, because a hand lands one finger at a time.
   A swipe gives no Dock tap, because `TapDetector` ignores a sequence with a second finger.

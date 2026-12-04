@@ -28,9 +28,10 @@ struct SwipeDetector {
         case lifted(peak: Int, move: CGVector, at: Double)
     }
 
-    // In points of the global display space. On the tested panel this is about 2 cm, which a short
-    // swipe passes and a tap or a resting hand does not.
-    static let distance = 120.0
+    // In points of the global display space. On the tested panel this is about 1.3 cm, which a short
+    // swipe passes and a tap or a resting hand does not. The panel loses frames, so the move it gives is shorter
+    // than the move of the hand. Up swipes on it gave 100 to 130 points, so the old value of 120 missed half of them.
+    static let distance = 80.0
     // How many times longer the move on the main axis must be than the move on the other axis.
     static let dominance = 1.5
     // In seconds. Longer than the lifts that the tested panel reports in the middle of a swipe,

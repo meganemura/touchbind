@@ -47,7 +47,7 @@ func swipeGivesItsFingersAndDirection(fingers: (count: Int, kind: Swipe.FingerCo
 
 @Test func shortMoveGivesNoSwipe() {
     var detector = SwipeDetector()
-    #expect(slide(&detector, fingers: 3, by: 0, -110).isEmpty)
+    #expect(slide(&detector, fingers: 3, by: 0, -70).isEmpty)
 }
 
 @Test func diagonalMoveGivesNoSwipe() {
