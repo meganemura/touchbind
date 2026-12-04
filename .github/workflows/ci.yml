@@ -1,0 +1,28 @@
+# Builds the app and runs the tests on each push and pull request.
+# The app is signed ad hoc here, so the job needs no certificate and no secret.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  test:
+    # The same Xcode major version as the one the app is developed with.
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: swift --version
+      - run: swift test
+      - run: scripts/build-app.sh
+      - run: codesign --verify --strict build/TouchBind.app
