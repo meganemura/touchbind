@@ -28,7 +28,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         log("launched")
-        _ = KeyboardShortcut.source
+        swipeActions.async { KeyboardShortcut.prepare() }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.menu = NSMenu()
         item.menu?.delegate = self

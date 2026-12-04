@@ -72,6 +72,12 @@ struct KeyboardShortcut: Equatable {
 
     static let source = CGEventSource(stateID: .hidSystemState)
 
+    /// The first event that the app posted after launch took 1 to 3 seconds, and the next ones took less than 1 ms.
+    /// A null event does nothing, so posting one at launch moves that wait out of the first swipe.
+    static func prepare() {
+        CGEvent(source: source)?.post(tap: .cghidEventTap)
+    }
+
     /// Needs the Accessibility permission, which the app already has for the Dock taps.
     func post() {
         let source = Self.source
