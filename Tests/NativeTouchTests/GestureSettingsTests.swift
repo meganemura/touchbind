@@ -64,3 +64,8 @@ func swipesFollowTheTrackpad(fingers: Swipe.FingerCount) {
     #expect(action(unknown, .three, .left) == nil)
     #expect(action(unknown, .three, .up) == nil)
 }
+
+@Test func spaceSwipeFingerCountsFollowTheHorizontalSettings() {
+    let settings = GestureSettings(trackpad: { $0 == "TrackpadThreeFingerHorizSwipeGesture" ? 1 : nil }, dock: { _ in nil })
+    #expect(settings.spaceSwipeFingerCounts == [4])
+}

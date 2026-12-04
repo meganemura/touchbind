@@ -12,6 +12,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let digitizer = Digitizer()
     private var taps = TapDetector()
     private var swipes = SwipeDetector()
+    private var live = LiveSwipe()
+    private var touching = false
+    private var liveFingerCounts: Set<Int> = []
+    private var naturalScrolling = true
+    private static let followKey = "swipeFollowsFingers"
+    private var followOn = UserDefaults.standard.object(forKey: followKey) as? Bool ?? true
     private static let gesturesKey = "trackpadGestures"
     private var gesturesOn = UserDefaults.standard.object(forKey: gesturesKey) as? Bool ?? true
     /// Nil when no screen shows the panel, or when its display is rotated.
@@ -69,6 +75,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 digitizer.stop()
                 taps.cancel()
                 swipes.cancel()
+                // A Space must not stay halfway when the panel goes away in the middle of a swipe.
+                if live.isLive { DockSwipe.post(DockSwipe.event(for: .cancelled(direction: 1), naturalScrolling: naturalScrolling)) }
+                live.cancel()
             case .bind(let display): binding.bind(to: display)
             case .unbind: binding.unbind()
             case .listen: digitizer.listen()
@@ -104,31 +113,63 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let fingers = mapping.fingers(for: contacts)
         if let tap = taps.update(fingers) { tapActions.async { SystemItem.press(at: tap) } }
         let now = ProcessInfo.processInfo.systemUptime
+        if !fingers.isEmpty, !touching { startSequence() }
+        touching = !fingers.isEmpty
+        follow(live.update(fingers, at: now, width: mapping.displayBounds.width, fingerCounts: liveFingerCounts))
         if let swipe = swipes.update(fingers, at: now) { run(swipe) }
         if fingers.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + SwipeDetector.gap) { [weak self] in
-                guard let self, let swipe = swipes.end(at: ProcessInfo.processInfo.systemUptime) else { return }
-                run(swipe)
+                guard let self else { return }
+                let time = ProcessInfo.processInfo.systemUptime
+                follow(live.end(at: time, width: Double(self.mapping?.displayBounds.width ?? 1)))
+                if let swipe = swipes.end(at: time) { run(swipe) }
+            }
+        }
+    }
+
+    /// The settings are read once for each touch sequence, so a change in System Settings applies to the next one.
+    private func startSequence() {
+        let settings = GestureSettings.current()
+        liveFingerCounts = gesturesOn && followOn && DockSwipe.isAvailable ? settings.spaceSwipeFingerCounts : []
+        naturalScrolling = CFPreferencesCopyAppValue("com.apple.swipescrolldirection" as CFString, kCFPreferencesAnyApplication) as? Bool ?? true
+    }
+
+    private func follow(_ outputs: [LiveSwipe.Output]) {
+        guard !outputs.isEmpty else { return }
+        let panel = mapping?.displayBounds
+        let natural = naturalScrolling
+        swipeActions.async {
+            for output in outputs {
+                if case .began = output { Self.movePointer(onto: panel) }
+                DockSwipe.post(DockSwipe.event(for: output, naturalScrolling: natural))
+                if case .changed = output { continue }
+                log("follow: \(output)")
             }
         }
     }
 
     private func run(_ swipe: Swipe) {
         guard gesturesOn else { return }
+        // A live swipe already moved the Space.
+        if swipe.direction == .left || swipe.direction == .right,
+           liveFingerCounts.contains(swipe.fingers == .three ? 3 : 4) { return }
         let panel = mapping?.displayBounds
         swipeActions.async { Self.perform(swipe, on: panel) }
     }
 
-    /// The settings and the shortcuts are read for each swipe, so a change in System Settings needs no restart.
     /// A touch does not move the pointer, and macOS moves the Spaces of the display under the pointer,
     /// so the pointer goes to the middle of the panel first when it is on another display.
+    private static func movePointer(onto panel: CGRect?) {
+        guard let panel, let pointer = CGEvent(source: nil)?.location, !panel.contains(pointer) else { return }
+        CGEvent(mouseEventSource: KeyboardShortcut.source, mouseType: .mouseMoved,
+                mouseCursorPosition: CGPoint(x: panel.midX, y: panel.midY), mouseButton: .left)?.post(tap: .cghidEventTap)
+    }
+
+    /// The settings and the shortcuts are read for each swipe, so a change in System Settings needs no restart.
     private static func perform(_ swipe: Swipe, on panel: CGRect?) {
         guard let action = GestureSettings.current().action(for: swipe) else { return }
         guard let shortcut = KeyboardShortcut.current(for: action) else { return log("gesture \(action): the keyboard shortcut is off") }
-        if let panel, let pointer = CGEvent(source: nil)?.location, !panel.contains(pointer) {
-            CGEvent(mouseEventSource: KeyboardShortcut.source, mouseType: .mouseMoved,
-                    mouseCursorPosition: CGPoint(x: panel.midX, y: panel.midY), mouseButton: .left)?.post(tap: .cghidEventTap)
-        }
+        movePointer(onto: panel)
         shortcut.post()
         log("gesture: \(action)")
     }
@@ -200,6 +241,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let gestures = menu.addItem(withTitle: "Trackpad Gestures", action: #selector(toggleGestures), keyEquivalent: "")
         gestures.target = self
         gestures.state = gesturesOn ? .on : .off
+        if DockSwipe.isAvailable {
+            let follow = menu.addItem(withTitle: "Swipe Follows Fingers", action: gesturesOn ? #selector(toggleFollow) : nil, keyEquivalent: "")
+            follow.target = self
+            follow.state = followOn ? .on : .off
+            follow.indentationLevel = 1
+        }
         menu.addItem(withTitle: "About \(name)", action: #selector(showAbout), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit \(name)", action: #selector(NSApplication.terminate), keyEquivalent: "q")
     }
@@ -211,6 +258,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         gesturesOn.toggle()
         UserDefaults.standard.set(gesturesOn, forKey: Self.gesturesKey)
         log("trackpad gestures: \(gesturesOn ? "on" : "off")")
+    }
+
+    @objc private func toggleFollow() {
+        followOn.toggle()
+        UserDefaults.standard.set(followOn, forKey: Self.followKey)
+        log("swipe follows fingers: \(followOn ? "on" : "off")")
     }
 
     @objc private func toggleLaunchAtLogin() {

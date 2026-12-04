@@ -33,6 +33,11 @@ struct GestureSettings: Equatable {
     var missionControlEnabled: Bool
     var appExposeEnabled: Bool
 
+    /// The finger counts whose horizontal swipe moves between Spaces.
+    var spaceSwipeFingerCounts: Set<Int> {
+        Set([(3, threeFingers), (4, fourFingers)].filter { $0.1.horizontal == .spaces }.map(\.0))
+    }
+
     func action(for swipe: Swipe) -> GestureAction? {
         let swipes = swipe.fingers == .three ? threeFingers : fourFingers
         switch swipe.direction {

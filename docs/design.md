@@ -8,6 +8,8 @@
 | `Digitizer` | Listen to the digitizer after the binding, switch the panel to multi-touch, and keep the result of that switch and the report counts since launch |
 | `TapDetector` | Find taps in the finger frames |
 | `SwipeDetector` | Find three- and four-finger swipes in the finger frames |
+| `LiveSwipe` | Follow a swipe between Spaces while the hand moves, and decide at the lift whether the Space changes |
+| `DockSwipe` | Build and post the dock swipe gesture events that a trackpad gives |
 | `GestureSettings` | Read the trackpad settings and the gesture settings of the Dock, and give the action for a swipe |
 | `KeyboardShortcut` | Read the keyboard shortcut of an action from the symbolic hotkeys, and post it |
 | `SystemItem` | Press the Dock item or the Mission Control window under a tap |
@@ -53,6 +55,12 @@ All parts are in `Sources/NativeTouch`.
 - **The pointer goes to the panel before a swipe acts.** macOS moves the Spaces of the display under the pointer,
   and a touch does not move the pointer. So when the pointer is on another display, the app moves it to the middle
   of the panel first. The pointer stays there after the swipe.
+- **A swipe between Spaces follows the hand.** The Dock moves a Space with the hand only for the gesture events
+  of a trackpad, and macOS has no public API for them. So `DockSwipe` builds them: a dock control CGEvent that carries
+  an IOHID fluid touch gesture, as macOS 27 reads it. The layout comes from open source projects that do the same,
+  and a test reads the event back through macOS. A move of the whole panel width is one Space, and a lift after a quarter
+  of a Space changes it. Because the format is private, Swipe Follows Fingers in the menu turns it off, and then
+  the app posts the keyboard shortcut as before. It is also off when this macOS lacks one of the private functions.
 - **Log to os_log.** The app writes no log file. The log has state changes and gesture actions only, and never finger positions.
 - **Ad hoc signature by default.** The script picked the first Apple Development identity before,
   so the signature of a release depended on the keychain of the person who built it. Now it signs ad hoc on every machine.
