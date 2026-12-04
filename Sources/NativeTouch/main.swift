@@ -1,4 +1,5 @@
-// Makes macOS take the panel as a native touchscreen, presses the Dock item under a tap, and shows the state in the menu bar.
+// Makes macOS take the panel as a native touchscreen, presses the Dock item under a tap, runs the trackpad swipes,
+// and shows the state in the menu bar.
 // It touches the panel only with both permissions. The product name comes from the bundle, so a rename is one edit in the build script.
 import AppKit
 import IOKit.hid
@@ -10,6 +11,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let binding = Binding()
     private let digitizer = Digitizer()
     private var taps = TapDetector()
+    private var swipes = SwipeDetector()
+    private static let gesturesKey = "trackpadGestures"
+    private var gesturesOn = UserDefaults.standard.object(forKey: gesturesKey) as? Bool ?? true
     /// Nil when no screen shows the panel, or when its display is rotated.
     private var mapping: PanelMapping?
     private var item: NSStatusItem!
@@ -58,6 +62,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case .stopListening:
                 digitizer.stop()
                 taps.cancel()
+                swipes.cancel()
             case .bind(let display): binding.bind(to: display)
             case .unbind: binding.unbind()
             case .listen: digitizer.listen()
@@ -90,7 +95,17 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func receive(_ bytes: UnsafeBufferPointer<UInt8>) {
         guard let contacts = PanelReport.contacts(in: bytes), let mapping else { return }
-        if let tap = taps.update(mapping.fingers(for: contacts)) { DockItem.press(at: tap) }
+        let fingers = mapping.fingers(for: contacts)
+        if let tap = taps.update(fingers) { DockItem.press(at: tap) }
+        if let swipe = swipes.update(fingers), gesturesOn { perform(swipe) }
+    }
+
+    /// The settings and the shortcuts are read for each swipe, so a change in System Settings needs no restart.
+    private func perform(_ swipe: Swipe) {
+        guard let action = GestureSettings.current().action(for: swipe) else { return }
+        guard let shortcut = KeyboardShortcut.current(for: action) else { return log("gesture \(action): the keyboard shortcut is off") }
+        shortcut.post()
+        log("gesture: \(action)")
     }
 
     private var status: String {
@@ -157,12 +172,21 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let launchAtLogin = menu.addItem(withTitle: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
         launchAtLogin.target = self
         launchAtLogin.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        let gestures = menu.addItem(withTitle: "Trackpad Gestures", action: #selector(toggleGestures), keyEquivalent: "")
+        gestures.target = self
+        gestures.state = gesturesOn ? .on : .off
         menu.addItem(withTitle: "About \(name)", action: #selector(showAbout), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit \(name)", action: #selector(NSApplication.terminate), keyEquivalent: "q")
     }
 
     @objc private func openInputMonitoring() { openPrivacyPane("Privacy_ListenEvent") }
     @objc private func openAccessibility() { openPrivacyPane("Privacy_Accessibility") }
+
+    @objc private func toggleGestures() {
+        gesturesOn.toggle()
+        UserDefaults.standard.set(gesturesOn, forKey: Self.gesturesKey)
+        log("trackpad gestures: \(gesturesOn ? "on" : "off")")
+    }
 
     @objc private func toggleLaunchAtLogin() {
         let service = SMAppService.mainApp

@@ -15,7 +15,7 @@ struct Lifecycle {
 
     enum Effect: Equatable {
         case watchPanel
-        /// Stops reading reports and forgets an open tap.
+        /// Stops reading reports and forgets an open tap or swipe.
         case stopListening
         case bind(display: String)
         case unbind
