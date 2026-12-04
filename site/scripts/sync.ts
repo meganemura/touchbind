@@ -54,6 +54,8 @@ function render(source: string, japanese: boolean): string {
   const frontmatter = [
     "---",
     `title: ${JSON.stringify(title)}`,
+    // Starlight adds the site title to the page title, and both are the product name.
+    `head: [{ tag: "title", content: ${JSON.stringify(title)} }]`,
     `editUrl: ${JSON.stringify(`${github}/edit/main/${source}`)}`,
     "---",
     "",
