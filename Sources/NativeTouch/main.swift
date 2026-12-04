@@ -114,13 +114,21 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func run(_ swipe: Swipe) {
-        if gesturesOn { swipeActions.async { Self.perform(swipe) } }
+        guard gesturesOn else { return }
+        let panel = mapping?.displayBounds
+        swipeActions.async { Self.perform(swipe, on: panel) }
     }
 
     /// The settings and the shortcuts are read for each swipe, so a change in System Settings needs no restart.
-    private static func perform(_ swipe: Swipe) {
+    /// A touch does not move the pointer, and macOS moves the Spaces of the display under the pointer,
+    /// so the pointer goes to the middle of the panel first when it is on another display.
+    private static func perform(_ swipe: Swipe, on panel: CGRect?) {
         guard let action = GestureSettings.current().action(for: swipe) else { return }
         guard let shortcut = KeyboardShortcut.current(for: action) else { return log("gesture \(action): the keyboard shortcut is off") }
+        if let panel, let pointer = CGEvent(source: nil)?.location, !panel.contains(pointer) {
+            CGEvent(mouseEventSource: KeyboardShortcut.source, mouseType: .mouseMoved,
+                    mouseCursorPosition: CGPoint(x: panel.midX, y: panel.midY), mouseButton: .left)?.post(tap: .cghidEventTap)
+        }
         shortcut.post()
         log("gesture: \(action)")
     }

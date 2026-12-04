@@ -50,6 +50,9 @@ All parts are in `Sources/NativeTouch`.
   because a wrong Space change is worse than a missed one. A hand that moves back before it lifts gives none, as on the trackpad.
   The move starts again when more fingers land, because a hand lands one finger at a time.
   A swipe gives no Dock tap, because `TapDetector` ignores a sequence with a second finger.
+- **The pointer goes to the panel before a swipe acts.** macOS moves the Spaces of the display under the pointer,
+  and a touch does not move the pointer. So when the pointer is on another display, the app moves it to the middle
+  of the panel first. The pointer stays there after the swipe.
 - **Log to os_log.** The app writes no log file. The log has state changes and gesture actions only, and never finger positions.
 - **Ad hoc signature by default.** The script picked the first Apple Development identity before,
   so the signature of a release depended on the keychain of the person who built it. Now it signs ad hoc on every machine.
