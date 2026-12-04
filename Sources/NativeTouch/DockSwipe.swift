@@ -11,8 +11,9 @@ enum DockSwipe {
     }
 
     struct Event: Equatable {
+        let motion: LiveSwipe.Axis
         let phase: Phase
-        /// Signed, in the units of the Dock. See `LiveSwipe` for the scale.
+        /// Signed, in the units of the Dock. See `LiveSwipe` for the scale. The velocity is along the motion.
         let progress: Double
         let velocity: Double
     }
@@ -25,8 +26,9 @@ enum DockSwipe {
     private static let motionField = CGEventField(rawValue: 123)!
     private static let progressField = CGEventField(rawValue: 124)!
     private static let velocityXField = CGEventField(rawValue: 129)!
+    private static let velocityYField = CGEventField(rawValue: 130)!
     private static let phaseField = CGEventField(rawValue: 132)!
-    private static let horizontal: UInt16 = 1
+    private static func motion(_ axis: LiveSwipe.Axis) -> UInt16 { axis == .horizontal ? 1 : 2 }
     private static let dockPrimaryFlavor: UInt16 = 3
 
     /// The IOHID queue element: a 28-byte header, the gesture, and a velocity child when it has a velocity or ends.
@@ -49,7 +51,7 @@ enum DockSwipe {
         append(UInt32(0), to: &bytes)
         append(UInt32(0), to: &bytes)
         append(UInt32(0), to: &bytes)
-        append(horizontal, to: &bytes)
+        append(motion(event.motion), to: &bytes)
         append(dockPrimaryFlavor, to: &bytes)
         append(fixed(event.progress), to: &bytes)
         if hasVelocity {
@@ -58,8 +60,8 @@ enum DockSwipe {
             append(UInt32(9), to: &bytes)
             append(UInt32(0), to: &bytes)
             append(UInt32(1), to: &bytes)
-            append(fixed(event.velocity), to: &bytes)
-            append(UInt32(0), to: &bytes)
+            append(event.motion == .horizontal ? fixed(event.velocity) : 0, to: &bytes)
+            append(event.motion == .vertical ? fixed(event.velocity) : 0, to: &bytes)
             append(UInt32(0), to: &bytes)
         }
         return bytes
@@ -95,9 +97,9 @@ enum DockSwipe {
         cgEvent.setIntegerValueField(typeField, value: dockControl)
         cgEvent.setIntegerValueField(hidTypeField, value: fluidTouchGesture)
         cgEvent.setIntegerValueField(phaseField, value: Int64(event.phase.rawValue))
-        cgEvent.setIntegerValueField(motionField, value: Int64(horizontal))
+        cgEvent.setIntegerValueField(motionField, value: Int64(motion(event.motion)))
         cgEvent.setDoubleValueField(progressField, value: event.progress)
-        if event.velocity != 0 { cgEvent.setDoubleValueField(velocityXField, value: event.velocity) }
+        if event.velocity != 0 { cgEvent.setDoubleValueField(event.motion == .horizontal ? velocityXField : velocityYField, value: event.velocity) }
         cgEvent.timestamp = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         let bytes = bytes(for: event, timestamp: mach_absolute_time())
         guard let hid = bytes.withUnsafeBytes({ createWithBytes(nil, $0.baseAddress!, $0.count) })?.takeRetainedValue() else {

@@ -38,6 +38,13 @@ struct GestureSettings: Equatable {
         Set([(3, threeFingers), (4, fourFingers)].filter { $0.1.horizontal == .spaces }.map(\.0))
     }
 
+    /// The finger counts of the swipes that `LiveSwipe` follows.
+    var liveFingerCounts: LiveSwipe.FingerCounts {
+        let vertical = Set([(3, threeFingers), (4, fourFingers)].filter { $0.1.vertical == .missionControl }.map(\.0))
+        return LiveSwipe.FingerCounts(horizontal: spaceSwipeFingerCounts,
+                                      up: missionControlEnabled ? vertical : [], down: appExposeEnabled ? vertical : [])
+    }
+
     func action(for swipe: Swipe) -> GestureAction? {
         let swipes = swipe.fingers == .three ? threeFingers : fourFingers
         switch swipe.direction {

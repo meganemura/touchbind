@@ -14,7 +14,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var swipes = SwipeDetector()
     private var live = LiveSwipe()
     private var touching = false
-    private var liveFingerCounts: Set<Int> = []
+    private var liveFingerCounts = LiveSwipe.FingerCounts()
     private var naturalScrolling = true
     private static let followKey = "swipeFollowsFingers"
     private var followOn = UserDefaults.standard.object(forKey: followKey) as? Bool ?? true
@@ -76,7 +76,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 taps.cancel()
                 swipes.cancel()
                 // A Space must not stay halfway when the panel goes away in the middle of a swipe.
-                if live.isLive { DockSwipe.post(DockSwipe.event(for: .cancelled(direction: 1), naturalScrolling: naturalScrolling)) }
+                if let swipe = live.live {
+                    DockSwipe.post(DockSwipe.event(for: .cancelled(swipe.axis, direction: swipe.direction), naturalScrolling: naturalScrolling))
+                }
                 live.cancel()
             case .bind(let display): binding.bind(to: display)
             case .unbind: binding.unbind()
@@ -115,13 +117,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let now = ProcessInfo.processInfo.systemUptime
         if !fingers.isEmpty, !touching { startSequence() }
         touching = !fingers.isEmpty
-        follow(live.update(fingers, at: now, width: mapping.displayBounds.width, fingerCounts: liveFingerCounts))
+        follow(live.update(fingers, at: now, size: mapping.displayBounds.size, fingerCounts: liveFingerCounts))
         if let swipe = swipes.update(fingers, at: now) { run(swipe) }
         if fingers.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + SwipeDetector.gap) { [weak self] in
                 guard let self else { return }
                 let time = ProcessInfo.processInfo.systemUptime
-                follow(live.end(at: time, width: Double(self.mapping?.displayBounds.width ?? 1)))
+                follow(live.end(at: time, size: self.mapping?.displayBounds.size ?? CGSize(width: 1, height: 1)))
                 if let swipe = swipes.end(at: time) { run(swipe) }
             }
         }
@@ -130,7 +132,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The settings are read once for each touch sequence, so a change in System Settings applies to the next one.
     private func startSequence() {
         let settings = GestureSettings.current()
-        liveFingerCounts = gesturesOn && followOn && DockSwipe.isAvailable ? settings.spaceSwipeFingerCounts : []
+        liveFingerCounts = gesturesOn && followOn && DockSwipe.isAvailable ? settings.liveFingerCounts : LiveSwipe.FingerCounts()
         naturalScrolling = CFPreferencesCopyAppValue("com.apple.swipescrolldirection" as CFString, kCFPreferencesAnyApplication) as? Bool ?? true
     }
 
@@ -150,9 +152,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func run(_ swipe: Swipe) {
         guard gesturesOn else { return }
-        // A live swipe already moved the Space.
-        if swipe.direction == .left || swipe.direction == .right,
-           liveFingerCounts.contains(swipe.fingers == .three ? 3 : 4) { return }
+        // A live swipe already moved the Space or Mission Control.
+        let count = swipe.fingers == .three ? 3 : 4
+        let counts = switch swipe.direction {
+        case .left, .right: liveFingerCounts.horizontal
+        case .up: liveFingerCounts.up
+        case .down: liveFingerCounts.down
+        }
+        if counts.contains(count) { return }
         let panel = mapping?.displayBounds
         swipeActions.async { Self.perform(swipe, on: panel) }
     }

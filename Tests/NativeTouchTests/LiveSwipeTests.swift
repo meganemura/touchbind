@@ -3,85 +3,109 @@ import Foundation
 import Testing
 @testable import NativeTouch
 
-private let width = 1000.0
-private let both: Set<Int> = [3, 4]
+private let size = CGSize(width: 1000, height: 500)
+private let all = LiveSwipe.FingerCounts(horizontal: [3, 4], up: [3, 4], down: [3, 4])
 
-private func hand(_ count: Int, at x: Double, _ y: Double = 500) -> [Finger] {
+private func hand(_ count: Int, at x: Double, _ y: Double = 250) -> [Finger] {
     (0..<count).map { Finger(id: $0, point: CGPoint(x: x + Double($0) * 30, y: y)) }
 }
 
 /// Moves a hand in steps 10 ms apart and returns every output.
-private func move(_ swipe: inout LiveSwipe, _ count: Int, through xs: [Double], from start: Double = 0,
-                  fingerCounts: Set<Int> = both) -> [LiveSwipe.Output] {
-    xs.enumerated().flatMap { index, x in
-        swipe.update(hand(count, at: x), at: start + Double(index) * 0.01, width: width, fingerCounts: fingerCounts)
+private func move(_ swipe: inout LiveSwipe, _ count: Int, through points: [(Double, Double)], from start: Double = 0, step: Double = 0.01,
+                  fingerCounts: LiveSwipe.FingerCounts = all) -> [LiveSwipe.Output] {
+    points.enumerated().flatMap { index, point in
+        swipe.update(hand(count, at: point.0, point.1), at: start + Double(index) * step, size: size, fingerCounts: fingerCounts)
     }
+}
+
+private func lift(_ swipe: inout LiveSwipe) -> [LiveSwipe.Output] {
+    _ = swipe.update([], at: 1, size: size, fingerCounts: all)
+    return swipe.end(at: 2, size: size)
 }
 
 @Test func leftMoveBeginsTowardTheRightSpaceAndFollowsTheHand() {
     var swipe = LiveSwipe()
-    #expect(move(&swipe, 3, through: [500, 490, 470, 400]) == [
-        .began(direction: 1), .changed(0.03), .changed(0.1),
+    #expect(move(&swipe, 3, through: [(500, 250), (490, 250), (470, 250), (400, 250)]) == [
+        .began(.horizontal, direction: 1), .changed(.horizontal, 0.06), .changed(.horizontal, 0.2),
     ])
 }
 
 @Test func liftAfterAQuarterSpaceCommits() {
     var swipe = LiveSwipe()
-    _ = move(&swipe, 3, through: [500, 450, 300, 200])
-    #expect(swipe.update([], at: 1, width: width, fingerCounts: both) == [])
-    #expect(swipe.end(at: 2, width: width) == [.committed(direction: 1)])
+    _ = move(&swipe, 3, through: [(500, 250), (450, 250), (300, 250), (200, 250)])
+    #expect(lift(&swipe) == [.committed(.horizontal, direction: 1)])
 }
 
 @Test func shortMoveCancels() {
     var swipe = LiveSwipe()
-    _ = move(&swipe, 3, through: [500, 600, 650])
-    _ = swipe.update([], at: 1, width: width, fingerCounts: both)
-    #expect(swipe.end(at: 2, width: width) == [.cancelled(direction: -1)])
+    _ = move(&swipe, 3, through: [(500, 250), (530, 250), (560, 250), (590, 250)], step: 0.2)
+    #expect(lift(&swipe) == [.cancelled(.horizontal, direction: -1)])
 }
 
 @Test func handThatMovesBackCancels() {
     var swipe = LiveSwipe()
-    _ = move(&swipe, 3, through: [500, 300, 480])
-    _ = swipe.update([], at: 1, width: width, fingerCounts: both)
-    #expect(swipe.end(at: 2, width: width) == [.cancelled(direction: 1)])
+    _ = move(&swipe, 3, through: [(500, 250), (300, 250), (480, 250)])
+    #expect(lift(&swipe) == [.cancelled(.horizontal, direction: 1)])
+}
+
+@Test func handThatGoesPastTheStartTheOtherWayCancels() {
+    var swipe = LiveSwipe()
+    _ = move(&swipe, 3, through: [(500, 250), (450, 250), (900, 250)])
+    #expect(lift(&swipe) == [.cancelled(.horizontal, direction: 1)])
+}
+
+@Test func upMoveOpensMissionControlWithTheHand() {
+    var swipe = LiveSwipe()
+    #expect(move(&swipe, 3, through: [(500, 250), (500, 225), (500, 200)]) == [
+        .began(.vertical, direction: 1), .changed(.vertical, 0.25), .changed(.vertical, 0.5),
+    ])
+    #expect(lift(&swipe) == [.committed(.vertical, direction: 1)])
+}
+
+@Test func downMoveIsAppExpose() {
+    var swipe = LiveSwipe()
+    #expect(move(&swipe, 4, through: [(500, 250), (500, 290)]).first == .began(.vertical, direction: -1))
 }
 
 @Test func fingerCountThatTheSettingsDoNotUseGivesNothing() {
     var swipe = LiveSwipe()
-    #expect(move(&swipe, 3, through: [500, 300], fingerCounts: [4]).isEmpty)
-    #expect(!swipe.isLive)
+    let fourOnly = LiveSwipe.FingerCounts(horizontal: [4], up: [4], down: [4])
+    #expect(move(&swipe, 3, through: [(500, 250), (300, 250), (300, 100)], fingerCounts: fourOnly).isEmpty)
+    #expect(swipe.live == nil)
 }
 
-@Test func verticalMoveGivesNothing() {
+@Test func appExposeOffGivesNoDownSwipe() {
     var swipe = LiveSwipe()
-    #expect((0..<5).flatMap { swipe.update(hand(3, at: 500, 500 - Double($0) * 50), at: Double($0) * 0.01, width: width, fingerCounts: both) }.isEmpty)
+    let noDown = LiveSwipe.FingerCounts(horizontal: [3], up: [3], down: [])
+    #expect(move(&swipe, 3, through: [(500, 250), (500, 350)], fingerCounts: noDown).isEmpty)
 }
 
 @Test func shortLiftKeepsTheSwipe() {
     var swipe = LiveSwipe()
-    _ = move(&swipe, 3, through: [500, 450])
-    _ = swipe.update([], at: 0.1, width: width, fingerCounts: both)
-    #expect(swipe.end(at: 0.15, width: width).isEmpty)
-    #expect(move(&swipe, 3, through: [450, 350], from: 0.2) == [.changed(0.15)])
-    #expect(swipe.isLive)
+    _ = move(&swipe, 3, through: [(500, 250), (450, 250)])
+    _ = swipe.update([], at: 0.1, size: size, fingerCounts: all)
+    #expect(swipe.end(at: 0.15, size: size).isEmpty)
+    #expect(move(&swipe, 3, through: [(450, 250), (350, 250)], from: 0.2) == [.changed(.horizontal, 0.3)])
+    #expect(swipe.live?.axis == .horizontal)
 }
 
 @Test func fingerAfterTheGapEndsTheSwipeFirst() {
     var swipe = LiveSwipe()
-    _ = move(&swipe, 3, through: [500, 200])
-    _ = swipe.update([], at: 0.1, width: width, fingerCounts: both)
-    #expect(swipe.update(hand(3, at: 500), at: 0.5, width: width, fingerCounts: both) == [.committed(direction: 1)])
+    _ = move(&swipe, 3, through: [(500, 250), (200, 250)])
+    _ = swipe.update([], at: 0.1, size: size, fingerCounts: all)
+    #expect(swipe.update(hand(3, at: 500), at: 0.5, size: size, fingerCounts: all) == [.committed(.horizontal, direction: 1)])
 }
 
-@Test func naturalScrollingTurnsTheSignOfTheDockEvents() {
-    #expect(DockSwipe.event(for: .changed(0.5), naturalScrolling: true) == DockSwipe.Event(phase: .changed, progress: -0.5, velocity: 0))
-    #expect(DockSwipe.event(for: .changed(0.5), naturalScrolling: false) == DockSwipe.Event(phase: .changed, progress: 0.5, velocity: 0))
-    #expect(DockSwipe.event(for: .committed(direction: 1), naturalScrolling: false).velocity > 0)
-    #expect(DockSwipe.event(for: .cancelled(direction: 1), naturalScrolling: false).progress < 0)
+@Test func naturalScrollingTurnsOnlyTheHorizontalSign() {
+    #expect(DockSwipe.event(for: .changed(.horizontal, 0.5), naturalScrolling: true).progress == -0.5)
+    #expect(DockSwipe.event(for: .changed(.horizontal, 0.5), naturalScrolling: false).progress == 0.5)
+    #expect(DockSwipe.event(for: .changed(.vertical, 0.5), naturalScrolling: true).progress == 0.5)
+    #expect(DockSwipe.event(for: .committed(.vertical, direction: 1), naturalScrolling: true).velocity > 0)
+    #expect(DockSwipe.event(for: .cancelled(.horizontal, direction: 1), naturalScrolling: false).progress < 0)
 }
 
 @Test func gestureBytesHaveTheLayoutOfMacOS27() {
-    let bytes = DockSwipe.bytes(for: DockSwipe.Event(phase: .changed, progress: 0.5, velocity: 0), timestamp: 7)
+    let bytes = DockSwipe.bytes(for: DockSwipe.Event(motion: .horizontal, phase: .changed, progress: 0.5, velocity: 0), timestamp: 7)
     #expect(bytes.count == 68)
     #expect(bytes[0] == 7 && bytes[24] == 1)
     #expect(Array(bytes[28..<36]) == [40, 0, 0, 0, 23, 0, 0, 0])
@@ -91,7 +115,7 @@ private func move(_ swipe: inout LiveSwipe, _ count: Int, through xs: [Double], 
 }
 
 @Test func endedGestureHasAVelocity() {
-    let bytes = DockSwipe.bytes(for: DockSwipe.Event(phase: .ended, progress: 0, velocity: -2), timestamp: 0)
+    let bytes = DockSwipe.bytes(for: DockSwipe.Event(motion: .horizontal, phase: .ended, progress: 0, velocity: -2), timestamp: 0)
     #expect(bytes.count == 96)
     #expect(bytes[24] == 2 && bytes[39] == 4)
     #expect(Array(bytes[68..<84]) == [28, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0])
@@ -114,11 +138,29 @@ private func move(_ swipe: inout LiveSwipe, _ count: Int, through xs: [Double], 
     let copy = unsafeBitCast(try #require(dlsym(sky, "CGEventCopyIOHIDEvent")), to: CopyIOHIDEvent.self)
     let getType = unsafeBitCast(try #require(dlsym(iokit, "IOHIDEventGetType")), to: GetType.self)
     let getFloat = unsafeBitCast(try #require(dlsym(iokit, "IOHIDEventGetFloatValue")), to: GetFloat.self)
-    let event = try #require(DockSwipe.cgEvent(for: DockSwipe.Event(phase: .changed, progress: 0.5, velocity: 0)))
+    let event = try #require(DockSwipe.cgEvent(for: DockSwipe.Event(motion: .horizontal, phase: .changed, progress: 0.5, velocity: 0)))
     let hid = try #require(copy(event)?.takeRetainedValue())
     #expect(getType(hid) == 23)
     // A field of a fluid touch gesture is its type shifted left by 16, plus 1 for the motion, 2 for the progress, 5 for the flavor.
     #expect(getFloat(hid, 23 << 16 | 1) == 1)
     #expect(getFloat(hid, 23 << 16 | 2) == 0.5)
     #expect(getFloat(hid, 23 << 16 | 5) == 3)
+}
+
+@Test func verticalGestureCarriesItsMotionAndVelocityOnY() {
+    let bytes = DockSwipe.bytes(for: DockSwipe.Event(motion: .vertical, phase: .ended, progress: 0, velocity: 1), timestamp: 0)
+    #expect(Array(bytes[60..<62]) == [2, 0])
+    #expect(Array(bytes[84..<92]) == [0, 0, 0, 0, 0, 0, 1, 0])
+}
+
+@Test func quickFlickCommitsAfterAShortMove() {
+    var swipe = LiveSwipe()
+    _ = move(&swipe, 3, through: [(500, 250), (480, 250), (450, 250), (420, 250)])
+    #expect(lift(&swipe) == [.committed(.horizontal, direction: 1)])
+}
+
+@Test func slowShortMoveCancels() {
+    var swipe = LiveSwipe()
+    _ = move(&swipe, 3, through: [(500, 250), (480, 250), (450, 250), (420, 250)], step: 0.2)
+    #expect(lift(&swipe) == [.cancelled(.horizontal, direction: 1)])
 }
