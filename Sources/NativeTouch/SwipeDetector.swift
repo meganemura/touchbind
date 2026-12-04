@@ -13,14 +13,18 @@ struct Swipe: Equatable {
 
 /// A sequence starts when the third finger lands. A finger that lands later and before the swipe fires
 /// starts the sequence again with the new fingers, because the fingers of a four-finger swipe seldom land in the same frame.
-/// A lift before the swipe fires, or a fifth finger, ends the sequence without a swipe.
-/// The direction is decided once, when the centroid first moves past `distance` on one axis.
+/// The tested panel drops one contact of a moving hand for a few frames and can give it a new ID when it comes back,
+/// so the sequence goes on while all its fingers but one are down, and a finger with a new ID that does not add to the count is ignored.
+/// Two lifted fingers before the swipe fires, or a fifth finger, end the sequence without a swipe.
+/// The move is the mean move of the fingers of the sequence that are down, so a dropped finger does not move it.
+/// The direction is decided once, when the move first passes `distance` on one axis.
 /// A diagonal move at that point gives no swipe, even if the fingers turn to one axis later.
 struct SwipeDetector {
     private enum State: Equatable {
         /// Fewer than three fingers have been down together since all fingers were up.
         case idle
-        case tracking(Set<Int>, start: CGPoint)
+        /// Where each finger of the sequence was when the sequence started.
+        case tracking([Int: CGPoint])
         case waitingForAllFingersUp
     }
 
@@ -37,13 +41,14 @@ struct SwipeDetector {
         switch state {
         case .idle:
             begin(fingers)
-        case .tracking(let ids, let start):
-            let down = Set(fingers.map(\.id))
-            if down == ids {
-                let center = centroid(of: fingers)
-                return decide(ids.count, move: CGVector(dx: center.x - start.x, dy: center.y - start.y))
-            } else if ids.isSubset(of: down) {
+        case .tracking(let starts):
+            let down = fingers.filter { starts[$0.id] != nil }
+            if fingers.count > starts.count {
                 begin(fingers)
+            } else if down.count >= starts.count - 1 {
+                let moves = down.map { CGVector(dx: $0.point.x - starts[$0.id]!.x, dy: $0.point.y - starts[$0.id]!.y) }
+                let count = Double(moves.count)
+                return decide(starts.count, move: CGVector(dx: moves.map(\.dx).reduce(0, +) / count, dy: moves.map(\.dy).reduce(0, +) / count))
             } else {
                 state = fingers.isEmpty ? .idle : .waitingForAllFingersUp
             }
@@ -59,7 +64,7 @@ struct SwipeDetector {
     private mutating func begin(_ fingers: [Finger]) {
         switch fingers.count {
         case 0...2: state = .idle
-        case 3, 4: state = .tracking(Set(fingers.map(\.id)), start: centroid(of: fingers))
+        case 3, 4: state = .tracking(Dictionary(fingers.map { ($0.id, $0.point) }, uniquingKeysWith: { first, _ in first }))
         default: state = .waitingForAllFingersUp
         }
     }
@@ -74,10 +79,4 @@ struct SwipeDetector {
             : (move.dy < 0 ? .up : .down)
         return Swipe(fingers: count == 3 ? .three : .four, direction: direction)
     }
-
-    private func centroid(of fingers: [Finger]) -> CGPoint {
-        let count = Double(fingers.count)
-        return CGPoint(x: fingers.map(\.point.x).reduce(0, +) / count, y: fingers.map(\.point.y).reduce(0, +) / count)
-    }
 }
-

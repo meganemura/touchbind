@@ -115,19 +115,28 @@ func swipeGivesItsFingersAndDirection(fingers: (count: Int, kind: Swipe.FingerCo
     #expect(detector.update(hand(4, at: 900, 500)) == nil)
 }
 
-@Test func liftBeforeTheSwipeEndsTheSequence() {
-    var detector = SwipeDetector()
-    _ = detector.update(hand(4, at: 500, 500))
-    #expect(detector.update(Array(hand(4, at: 500, 500).prefix(3))) == nil)
-    #expect(detector.update(Array(hand(4, at: 800, 500).prefix(3))) == nil)
-}
-
-@Test func fingerThatReplacesAnotherEndsTheSequence() {
+/// The tested panel drops one contact of a moving hand for a few frames.
+@Test func droppedFingerKeepsTheSequence() {
     var detector = SwipeDetector()
     _ = detector.update(hand(3, at: 500, 500))
-    let replaced = hand(3, at: 500, 500).dropLast() + [Finger(id: 9, point: CGPoint(x: 530, y: 500))]
-    #expect(detector.update(Array(replaced)) == nil)
-    #expect(detector.update(replaced.map { Finger(id: $0.id, point: CGPoint(x: $0.point.x - 300, y: 500)) }) == nil)
+    #expect(detector.update(Array(hand(3, at: 560, 500).prefix(2))) == nil)
+    #expect(detector.update(hand(3, at: 600, 500)) == nil)
+    #expect(detector.update(Array(hand(3, at: 700, 500).prefix(2))) == Swipe(fingers: .three, direction: .right))
+}
+
+@Test func fingerThatComesBackWithANewIDDoesNotMoveTheSwipe() {
+    var detector = SwipeDetector()
+    _ = detector.update(hand(3, at: 500, 500))
+    let back = hand(3, at: 500, 500).dropLast() + [Finger(id: 9, point: CGPoint(x: 100, y: 500))]
+    #expect(detector.update(Array(back)) == nil)
+    #expect(detector.update(hand(3, at: 300, 500)) == Swipe(fingers: .three, direction: .left))
+}
+
+@Test func twoLiftedFingersEndTheSequence() {
+    var detector = SwipeDetector()
+    _ = detector.update(hand(4, at: 500, 500))
+    #expect(detector.update(Array(hand(4, at: 500, 500).prefix(2))) == nil)
+    #expect(detector.update(hand(4, at: 800, 500)) == nil)
 }
 
 @Test func cancelForgetsTheSequence() {
