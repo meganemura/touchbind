@@ -1,4 +1,4 @@
-// Draws the app icon: an outlined hand that taps, tilted to the left, on a blue rounded square.
+// Draws the app icon. It is a solid black hand that taps, tilted to the left, on a white plate in the style of current macOS icons.
 // It follows the look of the SF Symbol hand.tap in the menu bar. The SF Symbols license does not allow
 // symbols in app icons, so the hand is drawn here from simple shapes.
 // Usage: swift scripts/make-icon.swift <output.png>
@@ -30,52 +30,92 @@ let hand = ([curled[0], curled[1], curled[2], palm, thumb] as [CGPath]).reduce(i
 let creases = CGMutablePath()
 for (x, top) in fingertips {
     creases.move(to: CGPoint(x: x + 42 * cos(.pi * 1.3), y: top + 42 * sin(.pi * 1.3)))
-        creases.addArc(center: CGPoint(x: x, y: top), radius: 42, startAngle: .pi * 1.3, endAngle: .pi, clockwise: true)
+    creases.addArc(center: CGPoint(x: x, y: top), radius: 42, startAngle: .pi * 1.3, endAngle: .pi, clockwise: true)
     creases.addLine(to: CGPoint(x: x - 42, y: top + 130))
 }
 
 // One ripple around the fingertip, open toward the hand.
 let ripple = CGMutablePath()
-ripple.addArc(center: tip, radius: 150, startAngle: .pi * 0.85, endAngle: .pi * 0.15, clockwise: false)
+ripple.addArc(center: tip, radius: 180, startAngle: .pi * 0.85, endAngle: .pi * 0.15, clockwise: false)
+
+// A superellipse gives the continuous corners of current macOS icons; a rounded rectangle shows a kink where the arc meets the side.
+func squircle(in rect: CGRect, exponent: Double = 5) -> CGPath {
+    let path = CGMutablePath()
+    let steps = 720
+    for step in 0...steps {
+        let angle = Double(step) / Double(steps) * 2 * .pi
+        let c = cos(angle), s = sin(angle)
+        let x = rect.midX + rect.width / 2 * copysign(pow(abs(c), 2 / exponent), c)
+        let y = rect.midY + rect.height / 2 * copysign(pow(abs(s), 2 / exponent), s)
+        if step == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
+    }
+    path.closeSubpath()
+    return path
+}
+
+func gradient(_ top: Double, _ bottom: Double) -> CGGradient {
+    CGGradient(colorsSpace: CGColorSpaceCreateDeviceGray(), colors: [CGColor(gray: top, alpha: 1), CGColor(gray: bottom, alpha: 1)] as CFArray, locations: [0, 1])!
+}
+
+// The glyph is solid: the outline of the hand is filled and thickened, and the ripple is a thick arc.
+let glyph = hand.union(hand.copy(strokingWithWidth: 24, lineCap: .round, lineJoin: .round, miterLimit: 10))
+    .union(ripple.copy(strokingWithWidth: 40, lineCap: .round, lineJoin: .round, miterLimit: 10))
+let creaseCuts = creases.copy(strokingWithWidth: 22, lineCap: .round, lineJoin: .round, miterLimit: 10)
 
 let image = NSImage(size: NSSize(width: size, height: size), flipped: true) { _ in
     let context = NSGraphicsContext.current!.cgContext
-    let shape = CGPath(roundedRect: plate, cornerWidth: 185, cornerHeight: 185, transform: nil)
+    let shape = squircle(in: plate)
 
-    // macOS icons leave a margin and a soft shadow around the rounded square.
+    // macOS icons leave a margin and a soft shadow under the plate.
+    // Shadow offsets ignore the flipped view, so a negative height puts the shadow below.
     context.saveGState()
-    context.setShadow(offset: CGSize(width: 0, height: 10), blur: 24, color: NSColor.black.withAlphaComponent(0.3).cgColor)
+    context.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: CGColor(gray: 0, alpha: 0.28))
     context.addPath(shape)
-    context.setFillColor(NSColor.black.cgColor)
+    context.setFillColor(CGColor(gray: 1, alpha: 1))
     context.fillPath()
     context.restoreGState()
 
     context.saveGState()
     context.addPath(shape)
     context.clip()
-    let colors = [NSColor(red: 0.30, green: 0.62, blue: 1.0, alpha: 1).cgColor, NSColor(red: 0.10, green: 0.28, blue: 0.85, alpha: 1).cgColor]
-    let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 1])!
-    context.drawLinearGradient(gradient, start: CGPoint(x: 0, y: plate.minY), end: CGPoint(x: 0, y: plate.maxY), options: [])
+    context.drawLinearGradient(gradient(1.0, 0.89), start: CGPoint(x: 0, y: plate.minY), end: CGPoint(x: 0, y: plate.maxY), options: [])
+    // A thin light rim along the edge, as the glass plates of current icons have.
+    context.addPath(shape)
+    context.setLineWidth(8)
+    context.setStrokeColor(CGColor(gray: 1, alpha: 0.9))
+    context.strokePath()
     context.restoreGState()
 
     // Turn the hand to the left around its middle, so the finger points to the upper left, and center it on the plate.
-    // Leave room between the hand and the edge of the plate.
-        context.translateBy(x: 512, y: 512)
-        context.scaleBy(x: 0.78, y: 0.78)
-        context.translateBy(x: -512, y: -512)
-        context.translateBy(x: 545, y: 560)
+    context.translateBy(x: 512, y: 512)
+    context.scaleBy(x: 0.8, y: 0.8)
+    context.translateBy(x: -512, y: -512)
+    context.translateBy(x: 545, y: 560)
     context.rotate(by: -20 * .pi / 180)
     context.translateBy(x: -520, y: -560)
-    context.setStrokeColor(NSColor.white.cgColor)
-    context.setLineWidth(46)
-    context.setLineCap(.round)
-    context.setLineJoin(.round)
-    for path in [hand, creases, ripple] as [CGPath] {
-        context.addPath(path)
-        context.strokePath()
-    }
+
+    // The shadow under the glyph makes it sit on the plate.
+    context.saveGState()
+    context.setShadow(offset: CGSize(width: 0, height: -14), blur: 22, color: CGColor(gray: 0, alpha: 0.3))
+    context.addPath(glyph)
+    context.setFillColor(CGColor(gray: 0.1, alpha: 1))
+    context.fillPath()
+    context.restoreGState()
+
+    // A gloss that is lighter toward the top, as on the black glyph of the Music icon.
+    let bounds = glyph.boundingBoxOfPath
+    context.saveGState()
+    context.addPath(glyph)
+    context.clip()
+    context.drawLinearGradient(gradient(0.24, 0.02), start: CGPoint(x: 0, y: bounds.minY), end: CGPoint(x: 0, y: bounds.maxY), options: [])
+    context.restoreGState()
+
+    context.addPath(creaseCuts)
+    context.setFillColor(CGColor(gray: 0.95, alpha: 1))
+    context.fillPath()
     return true
 }
+
 
 guard let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else {
     fatalError("cannot render the icon")
