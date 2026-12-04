@@ -78,6 +78,9 @@ All parts are in `Sources/NativeTouch`.
   A downloaded copy has no Developer ID signature, so macOS blocks the first open until the person clicks Open Anyway.
   The cost is that macOS can ask for the two permissions again after an update, because the ad hoc signature changes with each build.
   `SIGN_IDENTITY` names a stable identity, which keeps the permissions across builds.
+- **A tag makes the release.** The release workflow builds the dmg on a GitHub runner when a tag such as `v0.1.0` is pushed,
+  so a release does not depend on the machine of a person. It stops when the tag does not match the version
+  in `scripts/build-app.sh`, because the app reads its version from the bundle that the script writes.
 - **Diagnostics read the registry, not the device.** The HID properties are in the IORegistry, so the text is complete before
   the person grants Input Monitoring. The collection never opens a device and never reads a touch.
   It also adds two values that `Digitizer` holds, the result of the read of feature report 6 and the number of input reports
