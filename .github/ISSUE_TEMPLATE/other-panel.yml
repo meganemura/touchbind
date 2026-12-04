@@ -1,0 +1,45 @@
+name: Another panel
+description: Report a touch panel other than the Acer PM161QT A1.
+title: "Another panel: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        TouchBind is tested only with the Acer PM161QT A1.
+        Connect your panel. Then open the TouchBind menu and click Copy Diagnostic Info.
+  - type: input
+    id: model
+    attributes:
+      label: Panel and display model
+      description: The model name on the panel, or the name in System Settings > Displays.
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "27.2.1"
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works
+      description: Select each item that works. Leave the other items clear.
+      options:
+        - label: Native touch in apps (tap, scroll, pinch)
+        - label: A tap on a Dock item opens it
+        - label: Native touch comes back after you disconnect and connect the panel again
+  - type: textarea
+    id: notes
+    attributes:
+      label: What does not work
+      description: Tell what you did, what you expected and what occurred.
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostic info
+      description: Paste the text from Copy Diagnostic Info.
+      render: text
+    validations:
+      required: true
