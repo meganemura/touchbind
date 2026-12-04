@@ -16,6 +16,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var gesturesOn = UserDefaults.standard.object(forKey: gesturesKey) as? Bool ?? true
     /// Nil when no screen shows the panel, or when its display is rotated.
     private var mapping: PanelMapping?
+    /// A busy Dock or a Space that is still moving can hold an Accessibility call or a posted event for a long time.
+    /// The taps and the swipes run in order on their own queues, so the touch reports on the main thread never wait for them,
+    /// and a swipe never waits for a slow tap.
+    private let tapActions = DispatchQueue(label: "taps")
+    private let swipeActions = DispatchQueue(label: "swipes")
     private var item: NSStatusItem!
     private var canListen = false
     private var canPress = false
@@ -23,6 +28,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         log("launched")
+        _ = KeyboardShortcut.source
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.menu = NSMenu()
         item.menu?.delegate = self
@@ -96,12 +102,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func receive(_ bytes: UnsafeBufferPointer<UInt8>) {
         guard let contacts = PanelReport.contacts(in: bytes), let mapping else { return }
         let fingers = mapping.fingers(for: contacts)
-        if let tap = taps.update(fingers) { DockItem.press(at: tap) }
-        if let swipe = swipes.update(fingers), gesturesOn { perform(swipe) }
+        if let tap = taps.update(fingers) { tapActions.async { DockItem.press(at: tap) } }
+        if let swipe = swipes.update(fingers), gesturesOn { swipeActions.async { Self.perform(swipe) } }
     }
 
     /// The settings and the shortcuts are read for each swipe, so a change in System Settings needs no restart.
-    private func perform(_ swipe: Swipe) {
+    private static func perform(_ swipe: Swipe) {
         guard let action = GestureSettings.current().action(for: swipe) else { return }
         guard let shortcut = KeyboardShortcut.current(for: action) else { return log("gesture \(action): the keyboard shortcut is off") }
         shortcut.post()

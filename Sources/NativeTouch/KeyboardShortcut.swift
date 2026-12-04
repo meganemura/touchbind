@@ -70,9 +70,11 @@ struct KeyboardShortcut: Equatable {
         return strokes
     }
 
+    static let source = CGEventSource(stateID: .hidSystemState)
+
     /// Needs the Accessibility permission, which the app already has for the Dock taps.
     func post() {
-        let source = CGEventSource(stateID: .hidSystemState)
+        let source = Self.source
         for stroke in strokes {
             let event = CGEvent(keyboardEventSource: source, virtualKey: stroke.keyCode, keyDown: stroke.isDown)
             if stroke.isModifier { event?.type = .flagsChanged }
