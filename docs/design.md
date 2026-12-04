@@ -8,6 +8,7 @@
 | `Digitizer` | Listen to the digitizer after the binding and switch the panel to multi-touch |
 | `TapDetector` | Find taps in the finger frames |
 | `DockItem` | Press the Dock item under a tap |
+| `Diagnostics` | Collect the USB digitizers and the screens, and write them as text for an issue about another panel |
 | `main.swift` | Run the effects of `Lifecycle` and show the state in the menu bar |
 
 All parts are in `Sources/NativeTouch`.
@@ -27,5 +28,15 @@ All parts are in `Sources/NativeTouch`.
 - **Find the display once per screen change.** The lookup walks every screen on the main thread,
   and the panel can send a report for each frame of a touch.
 - **Log to os_log.** The app writes no log file. The log has state changes only and never finger positions.
+- **Ad hoc signature by default.** The script picked the first Apple Development identity before,
+  so the signature of a release depended on the keychain of the person who built it. Now it signs ad hoc on every machine.
+  A downloaded copy has no Developer ID signature, so macOS blocks the first open until the person clicks Open Anyway.
+  The cost is that macOS can ask for the two permissions again after an update, because the ad hoc signature changes with each build.
+  `SIGN_IDENTITY` names a stable identity, which keeps the permissions across builds.
+- **Diagnostics read the registry only.** The HID properties are in the IORegistry, so the text is complete before
+  the person grants Input Monitoring. The collection never opens a device and never reads a touch.
+  It leaves out serial numbers, because they identify one unit and tell nothing about how a panel works.
+  It keeps the display UUIDs, because they identify a display and not a person.
+  The text is a pure function of plain values, so a test pins it without a panel.
 - **One place for the name.** `scripts/build-app.sh` sets the product name, the bundle identifier and the version.
-  The app reads its name from the bundle. The Swift module has a name that is not the product name, so a rename does not touch it.
+  The app reads its name and its version from the bundle. The Swift module has a name that is not the product name, so a rename does not touch it.

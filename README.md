@@ -4,6 +4,10 @@ TouchBind makes the touch panel of the Acer PM161QT A1 a native touchscreen on a
 Apps get real fingers, so taps, scroll with momentum and pinch work.
 The Dock ignores the touches of this panel, so TouchBind opens the Dock item under a tap.
 
+TouchBind is tested only with the Acer PM161QT A1 on macOS 27.2.1. Other panels are untested.
+To report another panel, click Copy Diagnostic Info in the TouchBind menu.
+Then open an issue with the "Another panel" template and paste the text.
+
 ## Requirements
 
 - macOS 27 or later for native touch. Tested on macOS 27.2.1.
@@ -12,6 +16,19 @@ The Dock ignores the touches of this panel, so TouchBind opens the Dock item und
 
 TouchBind needs no root access, no special entitlement and no driver.
 
+## Install
+
+1. Download `TouchBind-<version>.dmg` from [GitHub Releases](https://github.com/meganemura/touchbind/releases).
+2. Open the disk image and drag TouchBind to Applications.
+3. Open TouchBind. The app has no Developer ID signature, so macOS blocks the first open.
+4. Open System Settings > Privacy & Security. Click "Open Anyway" for TouchBind, and confirm.
+5. When macOS asks, allow TouchBind in Input Monitoring and in Accessibility.
+
+TouchBind lives in the menu bar. A filled hand shows that native touch is on.
+If the menu bar hides the icon, open the app again. It shows the menu, or the permission that is missing.
+
+After an update, macOS can ask for the two permissions again, because the ad hoc signature changes with each build.
+
 ## Build and open
 
 ```sh
@@ -19,13 +36,10 @@ scripts/build-app.sh
 open build/TouchBind.app
 ```
 
-When macOS asks, allow TouchBind in Input Monitoring and in Accessibility.
-TouchBind lives in the menu bar. A filled hand shows that native touch is on.
-If the menu bar hides the icon, open the app again. It shows the menu, or the permission that is missing.
-
-The script signs the app with the first Apple Development identity in your keychain.
-If there is none, it uses an ad hoc signature.
-Set `SIGN_IDENTITY` to choose an identity. A stable identity keeps the permissions across builds.
+The script signs the app ad hoc, so macOS can ask for the two permissions again after each build.
+To keep the permissions across your builds, set `SIGN_IDENTITY` to a signing identity in your keychain,
+for example an Apple Development identity.
+`scripts/build-app.sh dmg` also makes the disk image `build/TouchBind-<version>.dmg`.
 
 To read the log:
 

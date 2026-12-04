@@ -4,6 +4,10 @@ TouchBind は、Acer PM161QT A1 のタッチパネルを Mac のネイティブ�
 アプリは本物の指として受け取るので、タップ、慣性つきのスクロール、ピンチが使えます。
 Dock はこのパネルのタッチを無視するので、Dock 上のタップは TouchBind が代わりに押します。
 
+試したのは macOS 27.2.1 と Acer PM161QT A1 の組み合わせだけです。ほかのパネルは試していません。
+ほかのパネルを報告するときは、TouchBind のメニューで Copy Diagnostic Info を選んでください。
+そのあと「Another panel」のテンプレートで issue を開き、コピーした文字列を貼ってください。
+
 ## 必要なもの
 
 - ネイティブタッチには macOS 27 以降。macOS 27.2.1 で試しました。
@@ -12,6 +16,19 @@ Dock はこのパネルのタッチを無視するので、Dock 上のタップ�
 
 root 権限、特別な entitlement、ドライバは要りません。
 
+## インストール
+
+1. [GitHub Releases](https://github.com/meganemura/touchbind/releases) から `TouchBind-<version>.dmg` をダウンロードします。
+2. ディスクイメージを開き、TouchBind をアプリケーションフォルダにドラッグします。
+3. TouchBind を開きます。Developer ID の署名が無いので、最初は macOS が開くのを止めます。
+4. システム設定の「プライバシーとセキュリティ」を開き、TouchBind の「このまま開く」をクリックして、確認に答えます。
+5. macOS に聞かれたら、入力監視とアクセシビリティで TouchBind を許可します。
+
+TouchBind はメニューバーに常駐します。塗りつぶした手のアイコンは、ネイティブタッチが有効という意味です。
+メニューバーがアイコンを隠したときは、アプリをもう一度開いてください。メニューか、足りない許可の設定画面が開きます。
+
+ad hoc 署名はビルドごとに変わるので、更新のあとで macOS が 2 つの許可をもう一度求めることがあります。
+
 ## ビルドと起動
 
 ```sh
@@ -19,12 +36,9 @@ scripts/build-app.sh
 open build/TouchBind.app
 ```
 
-macOS に聞かれたら、入力監視とアクセシビリティで TouchBind を許可してください。
-TouchBind はメニューバーに常駐します。塗りつぶした手のアイコンは、ネイティブタッチが有効という意味です。
-メニューバーがアイコンを隠したときは、アプリをもう一度開いてください。メニューか、足りない許可の設定画面が開きます。
-
-script は、キーチェーンにある最初の Apple Development の ID で署名します。無ければ ad hoc 署名です。
-`SIGN_IDENTITY` で ID を選べます。同じ ID で署名すれば、ビルドし直しても許可が残ります。
+script は ad hoc で署名するので、ビルドし直すと macOS が 2 つの許可をもう一度求めることがあります。
+自分のビルドで許可を残すには、`SIGN_IDENTITY` にキーチェーンの署名 ID(たとえば Apple Development の ID)を設定してください。
+`scripts/build-app.sh dmg` は、ディスクイメージ `build/TouchBind-<version>.dmg` も作ります。
 
 ログの読み方:
 
