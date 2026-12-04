@@ -38,6 +38,15 @@ To open TouchBind when you log in, click Launch at Login in its menu.
 
 After an update, macOS can ask for the two permissions again, because the ad hoc signature changes with each build.
 
+## Gestures
+
+TouchBind follows the trackpad settings in System Settings > Trackpad > More Gestures.
+A three- or four-finger swipe on the panel moves between Spaces and full-screen apps, or opens Mission Control or App Exposé, as on the trackpad.
+TouchBind presses the keyboard shortcuts of these actions.
+Keep the Mission Control shortcuts on in System Settings > Keyboard > Keyboard Shortcuts.
+Swipe between pages and the swipe from the edge for Notification Center are not supported.
+To turn the gestures off, click Trackpad Gestures in the TouchBind menu.
+
 ## Build and open
 
 ```sh

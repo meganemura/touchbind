@@ -1,4 +1,4 @@
-// State changes only. It never records finger positions.
+// State changes and gesture actions only. It never records finger positions.
 // Read the log with: log show --last 10m --predicate 'subsystem == "<bundle id>"'
 import Foundation
 import os

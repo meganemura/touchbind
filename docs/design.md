@@ -7,10 +7,13 @@
 | `Binding` | Write the display into the digitizer before macOS attaches it, and reset the USB device |
 | `Digitizer` | Listen to the digitizer after the binding, switch the panel to multi-touch, and keep the result of that switch and the report counts since launch |
 | `TapDetector` | Find taps in the finger frames |
+| `SwipeDetector` | Find three- and four-finger swipes in the finger frames |
+| `GestureSettings` | Read the trackpad settings and the gesture settings of the Dock, and give the action for a swipe |
+| `KeyboardShortcut` | Read the keyboard shortcut of an action from the symbolic hotkeys, and post it |
 | `DockItem` | Press the Dock item under a tap |
 | `Diagnostics` | Collect the HID interfaces of each USB device with a digitizer, the state of `Digitizer` and the screens, and write them as text for an issue about another panel |
 | `AboutWindow` | Show the version and the diagnostic info, and copy the text that the person sees |
-| `main.swift` | Run the effects of `Lifecycle` and show the state in the menu bar |
+| `main.swift` | Run the effects of `Lifecycle`, give the finger frames to both detectors, and show the state in the menu bar |
 
 All parts are in `Sources/NativeTouch`.
 
@@ -28,7 +31,21 @@ All parts are in `Sources/NativeTouch`.
   of the previous app. Both must find the same taps.
 - **Find the display once per screen change.** The lookup walks every screen on the main thread,
   and the panel can send a report for each frame of a touch.
-- **Log to os_log.** The app writes no log file. The log has state changes only and never finger positions.
+- **Follow the trackpad settings.** macOS does not run the trackpad gestures for the panel.
+  TouchBind has no gesture settings of its own, only a menu item that turns the gestures off.
+  The person sets the gestures once for the trackpad, and the panel does the same.
+  A missing key has the value that macOS uses for it. The app reads the settings for each swipe,
+  so a change in System Settings applies to the next swipe. A swipe is rare, so the reads cost little.
+- **Post the shortcut of the person.** macOS has no public API that moves to another Space or opens App Exposé.
+  The Dock does these actions for keyboard shortcuts, so the app posts the shortcut that the person set,
+  or the shortcut that macOS gives an entry without a value. When the person turned the shortcut off,
+  the app posts nothing and logs one line. Swipe between pages has no shortcut that all apps share, so it is out of scope.
+- **One swipe for each touch sequence.** `SwipeDetector` decides once, when the centroid of the fingers moves more than
+  120 points on one axis. A diagonal move, a lift before that point, or a fifth finger gives no swipe,
+  because a wrong Space change is worse than a missed one. A finger that lands before that point starts the sequence again,
+  because the fingers of a four-finger swipe seldom land in the same frame.
+  A swipe gives no Dock tap, because `TapDetector` ignores a sequence with a second finger.
+- **Log to os_log.** The app writes no log file. The log has state changes and gesture actions only, and never finger positions.
 - **Ad hoc signature by default.** The script picked the first Apple Development identity before,
   so the signature of a release depended on the keychain of the person who built it. Now it signs ad hoc on every machine.
   A downloaded copy has no Developer ID signature, so macOS blocks the first open until the person clicks Open Anyway.
