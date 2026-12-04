@@ -1,10 +1,16 @@
 #!/bin/sh
-# Builds build/$name.app. The product name lives only here: the app reads it from its bundle.
-# A stable signing identity keeps the macOS permissions across builds. An ad hoc signature loses them each time.
+# Builds build/$name.app. With the argument dmg, it also makes build/$name-$version.dmg for a release.
+# The product name and the version live only here: the app reads them from its bundle.
+# The signature is ad hoc unless SIGN_IDENTITY names an identity. macOS keeps the permissions only across builds with the same identity.
 set -eu
 name=TouchBind
 bundle_id=io.github.meganemura.$(echo "$name" | tr '[:upper:]' '[:lower:]')
 version=0.1.0
+
+case "${1:-}" in
+    "" | dmg) ;;
+    *) echo "usage: $0 [dmg]" >&2; exit 2 ;;
+esac
 
 cd "$(dirname "$0")/.."
 swift build -c release
@@ -34,7 +40,15 @@ for size in 16 32 128 256 512; do
     sips -z $((size * 2)) $((size * 2)) build/AppIcon.png --out "$iconset/icon_${size}x${size}@2x.png" > /dev/null
 done
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/AppIcon.icns"
-identity=${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk '/Apple Development/ {print $2; exit}')}
-codesign --force --sign "${identity:--}" "$app"
+codesign --force --sign "${SIGN_IDENTITY:--}" "$app"
 codesign --verify --strict "$app"
 echo "$app"
+
+[ "${1:-}" = dmg ] || exit 0
+dmg=build/$name-$version.dmg
+staging=$(mktemp -d)
+trap 'rm -rf "$staging"' EXIT
+ditto "$app" "$staging/$name.app"
+ln -s /Applications "$staging/Applications"
+hdiutil create -quiet -ov -volname "$name" -srcfolder "$staging" -format UDZO "$dmg"
+echo "$dmg"
