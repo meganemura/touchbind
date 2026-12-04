@@ -257,7 +257,6 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let follow = menu.addItem(withTitle: "Swipe Follows Fingers", action: gesturesOn ? #selector(toggleFollow) : nil, keyEquivalent: "")
             follow.target = self
             follow.state = followOn ? .on : .off
-            follow.indentationLevel = 1
         }
         menu.addItem(withTitle: "About \(name)", action: #selector(showAbout), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit \(name)", action: #selector(NSApplication.terminate), keyEquivalent: "q")

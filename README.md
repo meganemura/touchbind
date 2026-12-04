@@ -42,8 +42,12 @@ After an update, macOS can ask for the two permissions again, because the ad hoc
 
 TouchBind follows the trackpad settings in System Settings > Trackpad > More Gestures.
 A three- or four-finger swipe on the panel moves between Spaces and full-screen apps, or opens Mission Control or App Exposé, as on the trackpad.
-TouchBind presses the keyboard shortcuts of these actions.
-Keep the Mission Control shortcuts on in System Settings > Keyboard > Keyboard Shortcuts.
+The Space, Mission Control, or App Exposé moves with your hand, and you can take a swipe back before you lift.
+A quick flick changes the Space after a short move.
+While a swipe follows your hand, apps under it get no touches, as on the trackpad.
+These gesture events have no public API in macOS. If they do not work well, click Swipe Follows Fingers in the TouchBind menu to turn it off.
+When it is off, TouchBind presses the keyboard shortcuts of the actions when you lift.
+For the shortcuts, keep the Mission Control shortcuts on in System Settings > Keyboard > Keyboard Shortcuts.
 Swipe between pages and the swipe from the edge for Notification Center are not supported.
 To turn the gestures off, click Trackpad Gestures in the TouchBind menu.
 
