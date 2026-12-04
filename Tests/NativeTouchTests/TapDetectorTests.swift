@@ -72,3 +72,14 @@ struct SplitMix {
         return z ^ (z >> 31)
     }
 }
+
+/// The first finger of a swipe often lands a frame before the others.
+@Test func swipeGivesNoTap() {
+    var detector = TapDetector()
+    #expect(detector.update([finger(0, 500, 500)]) == nil)
+    for x in stride(from: 500.0, through: 300, by: -50) {
+        #expect(detector.update([finger(0, x, 500), finger(1, x + 30, 500), finger(2, x + 60, 500)]) == nil)
+    }
+    #expect(detector.update([finger(2, 360, 500)]) == nil)
+    #expect(detector.update([]) == nil)
+}
