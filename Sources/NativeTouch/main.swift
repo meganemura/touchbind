@@ -103,7 +103,18 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let contacts = PanelReport.contacts(in: bytes), let mapping else { return }
         let fingers = mapping.fingers(for: contacts)
         if let tap = taps.update(fingers) { tapActions.async { DockItem.press(at: tap) } }
-        if let swipe = swipes.update(fingers), gesturesOn { swipeActions.async { Self.perform(swipe) } }
+        let now = ProcessInfo.processInfo.systemUptime
+        if let swipe = swipes.update(fingers, at: now) { run(swipe) }
+        if fingers.isEmpty {
+            DispatchQueue.main.asyncAfter(deadline: .now() + SwipeDetector.gap) { [weak self] in
+                guard let self, let swipe = swipes.end(at: ProcessInfo.processInfo.systemUptime) else { return }
+                run(swipe)
+            }
+        }
+    }
+
+    private func run(_ swipe: Swipe) {
+        if gesturesOn { swipeActions.async { Self.perform(swipe) } }
     }
 
     /// The settings and the shortcuts are read for each swipe, so a change in System Settings needs no restart.

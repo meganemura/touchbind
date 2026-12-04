@@ -41,9 +41,11 @@ All parts are in `Sources/NativeTouch`.
   or the shortcut that macOS gives an entry without a value. When the person turned the shortcut off,
   the app posts nothing and logs one line. Swipe between pages has no shortcut that all apps share, so it is out of scope.
 - **One swipe for each touch sequence, decided at the lift.** The tested panel loses the fingers of a moving hand again and
-  again, and gives a finger that comes back a new ID. Three fingers are often down together only for a moment.
+  again, and gives a finger that comes back a new ID. Three fingers are often down together only for a moment,
+  and sometimes all fingers are up for a moment in the middle of a swipe.
   So `SwipeDetector` takes the most fingers that were down together as the count of the swipe, and adds up the mean step
-  of the fingers that stay down from one frame to the next, while two or more are down. When the last finger lifts,
+  of the fingers that stay down from one frame to the next, while two or more are down. The sequence ends when no finger
+  lands for 0.2 seconds after the last lift. The panel sends no report while no finger is down, so a timer ends it. Then
   a move of more than 120 points on one axis gives a swipe. A diagonal move, a shorter move, or a fifth finger gives none,
   because a wrong Space change is worse than a missed one. A hand that moves back before it lifts gives none, as on the trackpad.
   The move starts again when more fingers land, because a hand lands one finger at a time.
