@@ -44,10 +44,11 @@ TouchBind follows the trackpad settings in System Settings > Trackpad > More Ges
 A three- or four-finger swipe on the panel moves between Spaces and full-screen apps, or opens Mission Control or App Exposé, as on the trackpad.
 The Space, Mission Control, or App Exposé moves with your hand, and you can take a swipe back before you lift.
 A quick flick changes the Space after a short move.
-While a swipe follows your hand, apps under it get no touches, as on the trackpad.
 These gesture events have no public API in macOS. If they do not work well, click Swipe Follows Fingers in the TouchBind menu to turn it off.
 When it is off, TouchBind presses the keyboard shortcuts of the actions when you lift.
 For the shortcuts, keep the Mission Control shortcuts on in System Settings > Keyboard > Keyboard Shortcuts.
+The app under a swipe also gets its touches and can scroll. To keep the touches from it, as on the trackpad, click Hold Touches During Swipes in the TouchBind menu.
+With it on, an app such as Chrome can miss the lift of your hand and ignore later touches until it restarts.
 Swipe between pages and the swipe from the edge for Notification Center are not supported.
 To turn the gestures off, click Trackpad Gestures in the TouchBind menu.
 

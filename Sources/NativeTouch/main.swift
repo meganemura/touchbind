@@ -18,6 +18,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var naturalScrolling = true
     private static let followKey = "swipeFollowsFingers"
     private var followOn = UserDefaults.standard.object(forKey: followKey) as? Bool ?? true
+    // Off by default: while the panel is seized, apps never see the hand lift, and Chrome can keep a touch until it restarts.
+    private static let holdKey = "holdTouchesDuringSwipes"
+    private var holdOn = UserDefaults.standard.bool(forKey: holdKey)
     private static let gesturesKey = "trackpadGestures"
     private var gesturesOn = UserDefaults.standard.object(forKey: gesturesKey) as? Bool ?? true
     /// Nil when no screen shows the panel, or when its display is rotated.
@@ -118,9 +121,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !fingers.isEmpty, !touching { startSequence() }
         touching = !fingers.isEmpty
         follow(live.update(fingers, at: now, size: mapping.displayBounds.size, fingerCounts: liveFingerCounts))
-        // While a swipe follows the hand, macOS gets no touches, so no app scrolls under it. The panel goes back at the first
-        // report with no finger, so the next touch reaches macOS.
-        digitizer.seize(!fingers.isEmpty && live.live != nil)
+        // With Hold Touches During Swipes on, macOS gets no touches while a swipe follows the hand, so no app scrolls under it.
+        // The panel goes back at the first report with no finger, so the next touch reaches macOS.
+        digitizer.seize(holdOn && !fingers.isEmpty && live.live != nil)
         if let swipe = swipes.update(fingers, at: now) { run(swipe) }
         if fingers.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + SwipeDetector.gap) { [weak self] in
@@ -258,6 +261,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let follow = menu.addItem(withTitle: "Swipe Follows Fingers", action: gesturesOn ? #selector(toggleFollow) : nil, keyEquivalent: "")
             follow.target = self
             follow.state = followOn ? .on : .off
+            let hold = menu.addItem(withTitle: "Hold Touches During Swipes", action: gesturesOn && followOn ? #selector(toggleHold) : nil, keyEquivalent: "")
+            hold.target = self
+            hold.state = holdOn ? .on : .off
         }
         menu.addItem(withTitle: "About \(name)", action: #selector(showAbout), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit \(name)", action: #selector(NSApplication.terminate), keyEquivalent: "q")
@@ -276,6 +282,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         followOn.toggle()
         UserDefaults.standard.set(followOn, forKey: Self.followKey)
         log("swipe follows fingers: \(followOn ? "on" : "off")")
+    }
+
+    @objc private func toggleHold() {
+        holdOn.toggle()
+        UserDefaults.standard.set(holdOn, forKey: Self.holdKey)
+        log("hold touches during swipes: \(holdOn ? "on" : "off")")
     }
 
     @objc private func toggleLaunchAtLogin() {

@@ -26,12 +26,14 @@ All parts are in `Sources/NativeTouch`.
   so the app does not have that path.
 - **One value for the lifecycle.** `Lifecycle` has no IOKit or AppKit calls. Its tests pin the order of the work:
   bind before the panel listens, keep the binding over a disconnect, and unbind when the display goes away.
-- **Listen, and seize only while a swipe follows the hand.** macOS reads the touches, and the app reads the same reports
+- **Listen, and seize only on request.** macOS reads the touches, and the app reads the same reports
   to find taps and swipes. macOS 27 gives the touches of the panel to the app under them on a path that no event tap sees,
-  so a page scrolled under a three-finger swipe. The trackpad keeps the touches of a swipe from apps.
-  So while a swipe follows the hand, `Digitizer` seizes the panel and macOS gets no touches. The panel goes back
-  at the first report with no finger. The panel sends only one such report, so macOS does not see the hand lift,
-  and the first touch after a swipe can act a little differently. The page can also move a little before the swipe begins.
+  so a page scrolls under a three-finger swipe. The trackpad keeps the touches of a swipe from apps.
+  With Hold Touches During Swipes on, `Digitizer` seizes the panel while a swipe follows the hand, and macOS gets no touches.
+  The panel goes back at the first report with no finger. The panel sends only one such report, so macOS and the app
+  under the hand do not see the hand lift. Chrome then kept a touch and ignored one-finger scrolls until it restarted.
+  A stuck app is worse than a page that moves and comes back, so the item is off by default.
+  The page can also move a little before the swipe begins.
 - **The listener matches the touch screen by any usage pair.** The primary usage keys show only the first top-level collection
   of an interface, so `Digitizer` uses `IOHIDDeviceConformsTo`, which checks every usage pair.
 - **Same taps as the previous app.** A test feeds random frames to `TapDetector` and to the gesture recognizer
