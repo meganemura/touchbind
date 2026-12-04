@@ -4,7 +4,7 @@
 
 TouchBind は、USB のタッチパネルを macOS 27 のネイティブなタッチ機能 [Touch on Mac](https://developer.apple.com/touch-on-mac/) につなぎます。
 アプリは本物の指として受け取るので、タップ、慣性つきのスクロール、ピンチが使えます。
-Dock は動作確認済みのパネルのタッチを無視するので、Dock 上のタップは TouchBind が代わりに押します。
+Dock と Mission Control は動作確認済みのパネルのタッチを無視するので、そこでのタップは TouchBind が代わりに Dock の項目やウインドウを押します。
 
 ## 動作確認済みのパネル
 

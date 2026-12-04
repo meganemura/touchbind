@@ -102,7 +102,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func receive(_ bytes: UnsafeBufferPointer<UInt8>) {
         guard let contacts = PanelReport.contacts(in: bytes), let mapping else { return }
         let fingers = mapping.fingers(for: contacts)
-        if let tap = taps.update(fingers) { tapActions.async { DockItem.press(at: tap) } }
+        if let tap = taps.update(fingers) { tapActions.async { SystemItem.press(at: tap) } }
         let now = ProcessInfo.processInfo.systemUptime
         if let swipe = swipes.update(fingers, at: now) { run(swipe) }
         if fingers.isEmpty {

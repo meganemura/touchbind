@@ -4,7 +4,7 @@
 
 TouchBind connects a USB touch panel to [Touch on Mac](https://developer.apple.com/touch-on-mac/), the native touch of macOS 27.
 Apps get real fingers, so taps, scroll with momentum and pinch work.
-The Dock ignores the touches of the tested panel, so TouchBind opens the Dock item under a tap.
+The Dock and Mission Control ignore the touches of the tested panel, so TouchBind presses the Dock item or the window under a tap.
 
 ## Tested panels
 
