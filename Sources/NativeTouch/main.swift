@@ -207,7 +207,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The diagnostic info is collected each time, so it shows the panel and the screens as they are now.
     @objc private func showAbout() {
         let info = DiagnosticInfo.collect(app: name, status: status, isBound: lifecycle.bound,
-                                          certification: digitizer.certification, reports: digitizer.reports)
+                                          certification: digitizer.certification, reports: digitizer.reports, gesturesOn: gesturesOn)
         about.show(diagnostics: info.text)
     }
 }

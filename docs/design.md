@@ -11,7 +11,7 @@
 | `GestureSettings` | Read the trackpad settings and the gesture settings of the Dock, and give the action for a swipe |
 | `KeyboardShortcut` | Read the keyboard shortcut of an action from the symbolic hotkeys, and post it |
 | `DockItem` | Press the Dock item under a tap |
-| `Diagnostics` | Collect the HID interfaces of each USB device with a digitizer, the state of `Digitizer` and the screens, and write them as text for an issue about another panel |
+| `Diagnostics` | Collect the HID interfaces of each USB device with a digitizer, the state of `Digitizer`, the gesture settings and the screens, and write them as text for an issue about another panel |
 | `AboutWindow` | Show the version and the diagnostic info, and copy the text that the person sees |
 | `main.swift` | Run the effects of `Lifecycle`, give the finger frames to both detectors, and show the state in the menu bar |
 

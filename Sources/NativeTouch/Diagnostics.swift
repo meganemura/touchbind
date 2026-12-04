@@ -1,6 +1,6 @@
 // Collects every HID interface of each USB device with a digitizer, what the app read from the panel since launch,
-// and the screens, for a report about another panel.
-// It reads the registry and the screen list only. It never opens a device or reads a touch.
+// the gesture settings and the screens, for a report about another panel.
+// It reads the registry, the gesture defaults and the screen list only. It never opens a device or reads a touch.
 // The text is a pure function of the collected values, so a test can pin it without a panel.
 import AppKit
 import IOKit
@@ -61,6 +61,8 @@ struct DiagnosticInfo {
     var isBound: Bool
     var certification: CertificationRead
     var reports: ReportCounts
+    var gesturesOn: Bool
+    var gestures: GestureSettings
     var devices: [USBDevice]
     var screens: [Screen]
 
@@ -70,6 +72,7 @@ struct DiagnosticInfo {
         var lines = [
             app, system, "Status: \(status)", "Binding in place: \(isBound ? "yes" : "no")",
             "Certification read: \(Self.text(for: certification))", "Reports since launch: \(Self.text(for: reports))",
+            "Trackpad gestures: \(Self.text(for: gestures, on: gesturesOn))",
         ]
         if devices.isEmpty { lines += ["", "No USB digitizer"] }
         for (index, device) in devices.enumerated() {
@@ -95,6 +98,12 @@ struct DiagnosticInfo {
     private static func text(for reports: ReportCounts) -> String {
         let received = reports.received
         return received.isEmpty ? "none" : received.map { "id \($0.id) × \($0.count)" }.joined(separator: ", ")
+    }
+
+    private static func text(for gestures: GestureSettings, on: Bool) -> String {
+        func swipes(_ swipes: GestureSettings.Swipes) -> String { "horizontal \(swipes.horizontal), vertical \(swipes.vertical)" }
+        return "\(on ? "on" : "off"); 3 fingers \(swipes(gestures.threeFingers)); 4 fingers \(swipes(gestures.fourFingers)); "
+            + "Mission Control \(gestures.missionControlEnabled ? "on" : "off"); App Exposé \(gestures.appExposeEnabled ? "on" : "off")"
     }
 
     private static func lines(for interface: Interface) -> [String] {
@@ -153,13 +162,14 @@ struct DiagnosticInfo {
 
 extension DiagnosticInfo {
     static func collect(app name: String, status: String, isBound: Bool,
-                        certification: CertificationRead, reports: ReportCounts) -> DiagnosticInfo {
+                        certification: CertificationRead, reports: ReportCounts, gesturesOn: Bool) -> DiagnosticInfo {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
         let screens = NSScreen.screens
         let screenUUIDs = screens.map { uuid(of: displayID(of: $0)) }
         return DiagnosticInfo(
             app: "\(name) \(version)", system: "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)",
             status: status, isBound: isBound, certification: certification, reports: reports,
+            gesturesOn: gesturesOn, gestures: .current(),
             devices: usbDevices(screenUUIDs: screenUUIDs).filter { $0.interfaces.contains(where: \.isDigitizer) },
             screens: screens.map { screen in
                 let number = displayID(of: screen)

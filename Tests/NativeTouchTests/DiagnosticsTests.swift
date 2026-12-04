@@ -24,7 +24,9 @@ private func reports(_ counts: [UInt8: Int]) -> ReportCounts {
 
 private let info = DiagnosticInfo(
     app: "TouchBind 0.1.0", system: "macOS Version 27.2.1 (Build 26B131)", status: "Active: native touch", isBound: true,
-    certification: .failed(IOReturn(bitPattern: 0xe00002d6), tries: 3), reports: reports([4: 1234, 1: 2]),
+    certification: .failed(IOReturn(bitPattern: 0xe00002d6), tries: 3), reports: reports([4: 1234, 1: 2]), gesturesOn: true,
+    gestures: GestureSettings(threeFingers: .init(horizontal: .off, vertical: .off), fourFingers: .init(horizontal: .spaces, vertical: .missionControl),
+                              missionControlEnabled: true, appExposeEnabled: false),
     devices: [
         DiagnosticInfo.USBDevice(interfaces: [
             interface(primary: mouse, pairs: [mouse], descriptor: [UInt8](repeating: 0xab, count: 32), eventServices: [.notSet]),
@@ -45,6 +47,7 @@ private let info = DiagnosticInfo(
         Binding in place: yes
         Certification read: failed with IOReturn 0xe00002d6 on try 3
         Reports since launch: id 1 × 2, id 4 × 1234
+        Trackpad gestures: on; 3 fingers horizontal off, vertical off; 4 fingers horizontal spaces, vertical missionControl; Mission Control on; App Exposé off
 
         USB device 1
           Interface 1
@@ -122,7 +125,7 @@ private func containsAUUID(_ text: String) -> Bool {
 /// The real collection sees display UUIDs, because every screen has one and a bound panel carries one too.
 @MainActor @Test func theCollectedInfoHasNoDisplayUUID() {
     let collected = DiagnosticInfo.collect(app: "TouchBind", status: "Active: native touch", isBound: true,
-                                           certification: .notTried, reports: ReportCounts())
+                                           certification: .notTried, reports: ReportCounts(), gesturesOn: true)
     #expect(!containsAUUID(collected.text))
     #expect(!containsAUUID(info.text))
 }
