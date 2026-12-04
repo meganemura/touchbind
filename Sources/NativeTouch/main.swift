@@ -81,7 +81,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The display of the panel gives the binding its UUID and the taps their place. Both change only with the screens,
     /// and the lookup walks every screen, so it runs once per change and not once per report.
     private func findPanelScreen() {
-        let screen = NSScreen.screens.first { $0.localizedName.contains(Panel.displayName) }
+        let screen = NSScreen.screens.first { Panel.isDisplay(named: $0.localizedName) }
         let number = screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
         let uuid = number.flatMap { CGDisplayCreateUUIDFromDisplayID($0)?.takeRetainedValue() }
         mapping = number.flatMap { CGDisplayRotation($0) == 0 ? PanelMapping(displayBounds: CGDisplayBounds($0)) : nil }
@@ -150,7 +150,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// The diagnostic info is collected each time, so it shows the panel and the screens as they are now.
     @objc private func showAbout() {
-        about.show(diagnostics: DiagnosticInfo.collect(app: name, status: status, isBound: lifecycle.bound).text)
+        let info = DiagnosticInfo.collect(app: name, status: status, isBound: lifecycle.bound,
+                                          certification: digitizer.certification, reports: digitizer.reports)
+        about.show(diagnostics: info.text)
     }
 }
 

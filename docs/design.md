@@ -5,10 +5,10 @@
 | `Panel` | The USB identity and the display name of the panel, feature report 6, the layout of report 4, and the mapping to the display |
 | `Lifecycle` | What the app knows (permissions, panel, display, binding) and the work that a change asks for |
 | `Binding` | Write the display into the digitizer before macOS attaches it, and reset the USB device |
-| `Digitizer` | Listen to the digitizer after the binding and switch the panel to multi-touch |
+| `Digitizer` | Listen to the digitizer after the binding, switch the panel to multi-touch, and keep the result of that switch and the report counts since launch |
 | `TapDetector` | Find taps in the finger frames |
 | `DockItem` | Press the Dock item under a tap |
-| `Diagnostics` | Collect the USB digitizers and the screens, and write them as text for an issue about another panel |
+| `Diagnostics` | Collect the HID interfaces of each USB device with a digitizer, the state of `Digitizer` and the screens, and write them as text for an issue about another panel |
 | `AboutWindow` | Show the version and the diagnostic info, and copy the text that the person sees |
 | `main.swift` | Run the effects of `Lifecycle` and show the state in the menu bar |
 
@@ -34,10 +34,18 @@ All parts are in `Sources/NativeTouch`.
   A downloaded copy has no Developer ID signature, so macOS blocks the first open until the person clicks Open Anyway.
   The cost is that macOS can ask for the two permissions again after an update, because the ad hoc signature changes with each build.
   `SIGN_IDENTITY` names a stable identity, which keeps the permissions across builds.
-- **Diagnostics read the registry only.** The HID properties are in the IORegistry, so the text is complete before
+- **Diagnostics read the registry, not the device.** The HID properties are in the IORegistry, so the text is complete before
   the person grants Input Monitoring. The collection never opens a device and never reads a touch.
-  It leaves out serial numbers, because they identify one unit and tell nothing about how a panel works.
-  It keeps the display UUIDs, because they identify a display and not a person.
+  It also adds two values that `Digitizer` holds, the result of the read of feature report 6 and the number of input reports
+  for each report ID since launch. The counts tell whether the panel switched to multi-touch. They hold no finger positions.
+- **Every interface of the USB device.** The collection groups the HID interfaces by vendor ID, product ID and location ID,
+  and keeps each group that has a digitizer interface. The interfaces of one USB device share its location ID,
+  and a second unit on another port has another one, so no walk up the registry is necessary.
+  A panel can send mouse reports from another interface before the switch, and the text shows that interface too.
+- **No serial numbers and no display UUIDs.** A serial number identifies one unit and tells nothing about how a panel works.
+  A display UUID stays the same for one monitor for years. The collection compares the displayUUID of each event service
+  with the UUIDs of the screens and keeps only the result, such as "matches Screen 2".
+  No value that the text reads holds a display UUID, so the text cannot show one.
   The text is a pure function of plain values, so a test pins it without a panel.
 - **One place for the name.** `scripts/build-app.sh` sets the product name, the bundle identifier and the version.
   The app reads its name and its version from the bundle. The Swift module has a name that is not the product name, so a rename does not touch it.

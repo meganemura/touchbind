@@ -1,13 +1,37 @@
 // The digitizer interface of the panel. The app only listens: macOS reads the touches itself,
 // and the app needs the reports only to find taps for the Dock. It never seizes the device.
+// For the diagnostic info it keeps how the panel answered since launch, but never a finger position.
 import Foundation
 import IOKit.hid
+
+enum CertificationRead: Equatable {
+    case notTried
+    case succeeded(length: Int, tries: Int)
+    case failed(IOReturn, tries: Int)
+}
+
+/// The number of input reports for each report ID. A report without an ID counts as ID 0.
+struct ReportCounts {
+    // The panel can send a report for each frame of a touch, so a count is one array write.
+    private var counts = [Int](repeating: 0, count: 256)
+
+    mutating func count(_ id: UInt8) { counts[Int(id)] += 1 }
+
+    /// The IDs with at least one report, in ascending order.
+    var received: [(id: Int, count: Int)] {
+        counts.indices.filter { counts[$0] > 0 }.map { (id: $0, count: counts[$0]) }
+    }
+}
 
 final class Digitizer {
     var onPresence: (Bool) -> Void = { _ in }
     /// The bytes are valid only during the call.
     var onReport: (UnsafeBufferPointer<UInt8>) -> Void = { _ in }
     var onOpenFailed: (IOReturn) -> Void = { _ in }
+    /// The latest read. Changes only on the main thread.
+    private(set) var certification = CertificationRead.notTried
+    /// Since launch, over every open of the device. Changes only on the main thread.
+    private(set) var reports = ReportCounts()
 
     private let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
     private var device: IOHIDDevice?
@@ -44,8 +68,10 @@ final class Digitizer {
         let result = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone))
         guard result == kIOReturnSuccess else { return onOpenFailed(result) }
         isOpen = true
-        IOHIDDeviceRegisterInputReportCallback(device, buffer, Self.bufferSize, { context, _, _, _, _, bytes, length in
-            Unmanaged<Digitizer>.fromOpaque(context!).takeUnretainedValue().onReport(UnsafeBufferPointer(start: bytes, count: length))
+        IOHIDDeviceRegisterInputReportCallback(device, buffer, Self.bufferSize, { context, _, _, _, id, bytes, length in
+            let digitizer = Unmanaged<Digitizer>.fromOpaque(context!).takeUnretainedValue()
+            digitizer.reports.count(UInt8(truncatingIfNeeded: id))
+            digitizer.onReport(UnsafeBufferPointer(start: bytes, count: length))
         }, Unmanaged.passUnretained(self).toOpaque())
         IOHIDDeviceScheduleWithRunLoop(device, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
         readCertification(of: device)
@@ -62,14 +88,20 @@ final class Digitizer {
     // while the controller settles, and a blocked main thread would delay the Dock taps.
     private func readCertification(of device: IOHIDDevice) {
         DispatchQueue.global().async {
+            var read = CertificationRead.notTried
             for attempt in 1...3 {
                 var report = [UInt8](repeating: 0, count: Panel.certificationLength)
                 var length = CFIndex(report.count)
                 let result = IOHIDDeviceGetReport(device, kIOHIDReportTypeFeature, Panel.certificationReport, &report, &length)
                 log("certification read \(attempt): \(String(format: "0x%08x", UInt32(bitPattern: result))) length \(length)")
-                if result == kIOReturnSuccess { return }
+                if result == kIOReturnSuccess {
+                    read = .succeeded(length: length, tries: attempt)
+                    break
+                }
+                read = .failed(result, tries: attempt)
                 Thread.sleep(forTimeInterval: 0.25)
             }
+            DispatchQueue.main.async { self.certification = read }
         }
     }
 }

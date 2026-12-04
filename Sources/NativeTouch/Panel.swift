@@ -6,10 +6,12 @@ enum Panel {
     static let vendorID = 0x222a
     static let productID = 0x0001
     /// A part of the localized name of the display of the panel.
-    static let displayName = "PM161QT"
+    private static let displayName = "PM161QT"
     /// The feature report that the host must read before the panel sends multi-touch reports.
     static let certificationReport: CFIndex = 6
     static let certificationLength = 258
+
+    static func isDisplay(named screenName: String) -> Bool { screenName.contains(displayName) }
 }
 
 struct Contact: Equatable {

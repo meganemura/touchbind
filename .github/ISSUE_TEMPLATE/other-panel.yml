@@ -6,7 +6,9 @@ body:
     attributes:
       value: |
         TouchBind is tested only with the panels in the README list.
-        Connect your panel. Then open About TouchBind from the TouchBind menu, and click Copy under the diagnostic info.
+        Connect your panel and touch it a few times. Then open About TouchBind from the TouchBind menu, and click Copy under the diagnostic info.
+        The diagnostic info shows the HID interfaces of the panel, the number of reports that TouchBind received from it, and your screens.
+        It has no serial numbers, no display UUIDs and no finger positions.
   - type: input
     id: model
     attributes:
