@@ -1,0 +1,149 @@
+// Makes macOS take the panel as a native touchscreen, presses the Dock item under a tap, and shows the state in the menu bar.
+// It touches the panel only with both permissions. The product name comes from the bundle, so a rename is one edit in the build script.
+import AppKit
+import IOKit.hid
+
+final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? ProcessInfo.processInfo.processName
+    private var lifecycle = Lifecycle()
+    private let binding = Binding()
+    private let digitizer = Digitizer()
+    private var taps = TapDetector()
+    /// Nil when no screen shows the panel, or when its display is rotated.
+    private var mapping: PanelMapping?
+    private var item: NSStatusItem!
+    private var canListen = false
+    private var canPress = false
+
+    func applicationDidFinishLaunching(_: Notification) {
+        log("launched")
+        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.menu = NSMenu()
+        item.menu?.delegate = self
+        showPhase()
+        binding.onBound = { [weak self] in self?.handle(.bound) }
+        digitizer.onPresence = { [weak self] present in self?.handle(present ? .panelConnected : .panelDisconnected) }
+        digitizer.onOpenFailed = { [weak self] code in self?.handle(.openFailed(code)) }
+        digitizer.onReport = { [weak self] bytes in self?.receive(bytes) }
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) {
+            [weak self] _ in self?.findPanelScreen()
+        }
+        findPanelScreen()
+        _ = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
+        _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+        checkPermissions()
+    }
+
+    func applicationWillTerminate(_: Notification) { digitizer.stop() }
+
+    /// Opening the app again shows the controls, because the menu bar can hide the icon behind the notch.
+    func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+        if !canListen {
+            openPrivacyPane("Privacy_ListenEvent")
+        } else if !canPress {
+            openPrivacyPane("Privacy_Accessibility")
+        } else {
+            item.button?.performClick(nil)
+        }
+        return true
+    }
+
+    private func handle(_ event: Lifecycle.Event) {
+        let before = lifecycle.phase
+        for effect in lifecycle.handle(event) {
+            switch effect {
+            case .watchPanel: digitizer.watch()
+            case .stopListening:
+                digitizer.stop()
+                taps.cancel()
+            case .bind(let display): binding.bind(to: display)
+            case .unbind: binding.unbind()
+            case .listen: digitizer.listen()
+            }
+        }
+        if lifecycle.phase != before {
+            log(status)
+            showPhase()
+        }
+    }
+
+    private func checkPermissions() {
+        canListen = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
+        canPress = AXIsProcessTrusted()
+        handle(.permissions(granted: canListen && canPress))
+        if !(canListen && canPress) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.checkPermissions() }
+        }
+    }
+
+    /// The display of the panel gives the binding its UUID and the taps their place. Both change only with the screens,
+    /// and the lookup walks every screen, so it runs once per change and not once per report.
+    private func findPanelScreen() {
+        let screen = NSScreen.screens.first { $0.localizedName.contains(Panel.displayName) }
+        let number = screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
+        let uuid = number.flatMap { CGDisplayCreateUUIDFromDisplayID($0)?.takeRetainedValue() }
+        mapping = number.flatMap { CGDisplayRotation($0) == 0 ? PanelMapping(displayBounds: CGDisplayBounds($0)) : nil }
+        handle(.display(uuid.map { CFUUIDCreateString(nil, $0) as String }))
+    }
+
+    private func receive(_ bytes: UnsafeBufferPointer<UInt8>) {
+        guard let contacts = PanelReport.contacts(in: bytes), let mapping else { return }
+        if let tap = taps.update(mapping.fingers(for: contacts)) { DockItem.press(at: tap) }
+    }
+
+    private var status: String {
+        switch lifecycle.phase {
+        case .waitingForPermission: "Waiting for permission"
+        case .noPanel: "Panel not connected"
+        case .noDisplay: "Panel display not found"
+        case .connecting: "Connecting native touch"
+        case .active: "Active: native touch"
+        case .failed(let code): "Cannot open the panel: " + String(format: "0x%08x", UInt32(bitPattern: code))
+        }
+    }
+
+    /// A dimmed icon is hard to find in a full menu bar, so the state changes the shape and keeps full strength.
+    private func showPhase() {
+        let isOn = lifecycle.phase == .active || lifecycle.phase == .connecting
+        // The hand leaves its upper right empty, so at the default size it looks smaller and farther from its neighbors.
+        item.button?.image = NSImage(systemSymbolName: isOn ? "hand.tap.fill" : "hand.tap", accessibilityDescription: "\(name): \(status)")?
+            .withSymbolConfiguration(.init(pointSize: 15, weight: .regular))
+        item.button?.toolTip = "\(name): \(status)"
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        menu.addItem(withTitle: status, action: nil, keyEquivalent: "")
+        if !canListen || !canPress {
+            menu.addItem(.separator())
+            if !canListen { menu.addItem(withTitle: "Allow Input Monitoring…", action: #selector(openInputMonitoring), keyEquivalent: "").target = self }
+            if !canPress { menu.addItem(withTitle: "Allow Accessibility…", action: #selector(openAccessibility), keyEquivalent: "").target = self }
+        }
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "About \(name)", action: #selector(showAbout), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Quit \(name)", action: #selector(NSApplication.terminate), keyEquivalent: "q")
+    }
+
+    @objc private func openInputMonitoring() { openPrivacyPane("Privacy_ListenEvent") }
+    @objc private func openAccessibility() { openPrivacyPane("Privacy_Accessibility") }
+
+    private func openPrivacyPane(_ pane: String) {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!)
+    }
+
+    /// An accessory app stays behind other windows unless it comes to the front first.
+    @objc private func showAbout() {
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .credits: NSAttributedString(
+                string: "Native touch for the Acer PM161QT A1 touch panel.",
+                attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor]),
+        ])
+    }
+}
+
+let application = NSApplication.shared
+let app = App()
+application.delegate = app
+application.setActivationPolicy(.accessory)
+application.run()
