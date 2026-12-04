@@ -41,7 +41,7 @@ struct Lifecycle {
     private var permitted = false
     private var panelConnected = false
     private var display: String?
-    private var bound = false
+    private(set) var bound = false
     private var failure: Int32?
 
     private var target: Target {

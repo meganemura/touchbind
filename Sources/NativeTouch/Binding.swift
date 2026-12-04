@@ -97,7 +97,7 @@ final class Binding {
         }
     }
 
-    private static func services(in iterator: io_iterator_t) -> [io_service_t] {
+    static func services(in iterator: io_iterator_t) -> [io_service_t] {
         Array(sequence(state: iterator) { iterator in
             let service = IOIteratorNext(iterator)
             return service == 0 ? nil : service
@@ -109,7 +109,7 @@ final class Binding {
     }
 
     /// The written value lives in the service properties, not in the registry entry itself.
-    private static func boundDisplay(of service: io_service_t) -> String? {
+    static func boundDisplay(of service: io_service_t) -> String? {
         let properties = IORegistryEntryCreateCFProperty(service, "HIDEventServiceProperties" as CFString, nil, 0)?.takeRetainedValue()
         return (properties as? [String: Any])?["displayUUID"] as? String
     }

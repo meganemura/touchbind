@@ -120,12 +120,21 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if !canPress { menu.addItem(withTitle: "Allow Accessibility…", action: #selector(openAccessibility), keyEquivalent: "").target = self }
         }
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Copy Diagnostic Info", action: #selector(copyDiagnosticInfo), keyEquivalent: "").target = self
         menu.addItem(withTitle: "About \(name)", action: #selector(showAbout), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit \(name)", action: #selector(NSApplication.terminate), keyEquivalent: "q")
     }
 
     @objc private func openInputMonitoring() { openPrivacyPane("Privacy_ListenEvent") }
     @objc private func openAccessibility() { openPrivacyPane("Privacy_Accessibility") }
+
+    /// For a person who reports another panel.
+    @objc private func copyDiagnosticInfo() {
+        let info = DiagnosticInfo.collect(app: name, status: status, isBound: lifecycle.bound)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(info.text, forType: .string)
+        log("copied diagnostic info")
+    }
 
     private func openPrivacyPane(_ pane: String) {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!)
