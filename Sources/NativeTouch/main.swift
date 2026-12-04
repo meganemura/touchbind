@@ -18,9 +18,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var naturalScrolling = true
     private static let followKey = "swipeFollowsFingers"
     private var followOn = UserDefaults.standard.object(forKey: followKey) as? Bool ?? true
-    // Off by default: while the panel is seized, apps never see the hand lift, and Chrome can keep a touch until it restarts.
+    // On by default, because it is closer to the trackpad. While the panel is seized, apps never see the hand lift,
+    // and Chrome can keep a touch until it restarts, so the menu can turn it off.
     private static let holdKey = "holdTouchesDuringSwipes"
-    private var holdOn = UserDefaults.standard.bool(forKey: holdKey)
+    private var holdOn = UserDefaults.standard.object(forKey: holdKey) as? Bool ?? true
     private static let gesturesKey = "trackpadGestures"
     private var gesturesOn = UserDefaults.standard.object(forKey: gesturesKey) as? Bool ?? true
     /// Nil when no screen shows the panel, or when its display is rotated.

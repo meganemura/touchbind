@@ -47,8 +47,9 @@ A quick flick changes the Space after a short move.
 These gesture events have no public API in macOS. If they do not work well, click Swipe Follows Fingers in the TouchBind menu to turn it off.
 When it is off, TouchBind presses the keyboard shortcuts of the actions when you lift.
 For the shortcuts, keep the Mission Control shortcuts on in System Settings > Keyboard > Keyboard Shortcuts.
-The app under a swipe also gets its touches and can scroll. To keep the touches from it, as on the trackpad, click Hold Touches During Swipes in the TouchBind menu.
-With it on, an app such as Chrome can miss the lift of your hand and ignore later touches until it restarts.
+While a swipe follows your hand, the app under it gets no touches, as on the trackpad.
+An app such as Chrome can then miss the lift of your hand and ignore later touches until it restarts.
+If this happens, click Hold Touches During Swipes in the TouchBind menu to turn it off. Then the app under a swipe gets its touches and can scroll.
 Swipe between pages and the swipe from the edge for Notification Center are not supported.
 To turn the gestures off, click Trackpad Gestures in the TouchBind menu.
 
