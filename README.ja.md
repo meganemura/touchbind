@@ -1,12 +1,18 @@
 # TouchBind
 
-TouchBind は、Acer PM161QT A1 のタッチパネルを Mac のネイティブなタッチスクリーンにします。
+TouchBind は、USB のタッチパネルを macOS 27 のネイティブなタッチ機能 [Touch on Mac](https://developer.apple.com/touch-on-mac/) につなぎます。
 アプリは本物の指として受け取るので、タップ、慣性つきのスクロール、ピンチが使えます。
-Dock はこのパネルのタッチを無視するので、Dock 上のタップは TouchBind が代わりに押します。
+Dock は動作確認済みのパネルのタッチを無視するので、Dock 上のタップは TouchBind が代わりに押します。
 
-試したのは macOS 27.2.1 と Acer PM161QT A1 の組み合わせだけです。ほかのパネルは試していません。
+## 動作確認済みのパネル
+
+| パネル | macOS |
+| --- | --- |
+| Acer PM161QT A1 | 27.2.1 |
+
+ほかのパネルは試していません。
 ほかのパネルを報告するときは、TouchBind のメニューで Copy Diagnostic Info を選んでください。
-そのあと「Another panel」のテンプレートで issue を開き、コピーした文字列を貼ってください。
+そのあと [「Another panel」のテンプレート](https://github.com/meganemura/touchbind/issues/new?template=other-panel.yml)で issue を開き、コピーした文字列を貼ってください。
 
 ## 必要なもの
 

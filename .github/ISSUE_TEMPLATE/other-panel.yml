@@ -1,11 +1,11 @@
 name: Another panel
-description: Report a touch panel other than the Acer PM161QT A1.
+description: Report a touch panel that is not in the tested list.
 title: "Another panel: "
 body:
   - type: markdown
     attributes:
       value: |
-        TouchBind is tested only with the Acer PM161QT A1.
+        TouchBind is tested only with the panels in the README list.
         Connect your panel. Then open the TouchBind menu and click Copy Diagnostic Info.
   - type: input
     id: model

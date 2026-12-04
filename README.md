@@ -1,12 +1,18 @@
 # TouchBind
 
-TouchBind makes the touch panel of the Acer PM161QT A1 a native touchscreen on a Mac.
+TouchBind connects a USB touch panel to [Touch on Mac](https://developer.apple.com/touch-on-mac/), the native touch of macOS 27.
 Apps get real fingers, so taps, scroll with momentum and pinch work.
-The Dock ignores the touches of this panel, so TouchBind opens the Dock item under a tap.
+The Dock ignores the touches of the tested panel, so TouchBind opens the Dock item under a tap.
 
-TouchBind is tested only with the Acer PM161QT A1 on macOS 27.2.1. Other panels are untested.
+## Tested panels
+
+| Panel | macOS |
+| --- | --- |
+| Acer PM161QT A1 | 27.2.1 |
+
+Other panels are untested.
 To report another panel, click Copy Diagnostic Info in the TouchBind menu.
-Then open an issue with the "Another panel" template and paste the text.
+Then open an issue with the ["Another panel" template](https://github.com/meganemura/touchbind/issues/new?template=other-panel.yml) and paste the text.
 
 ## Requirements
 
