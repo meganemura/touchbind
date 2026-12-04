@@ -1,35 +1,55 @@
-# Builds the dmg and publishes a GitHub Release when a tag such as v0.1.0 is pushed.
-# The tag must match the version in scripts/build-app.sh, so a release never carries another version.
+# Publishes a GitHub Release when main gets a version in scripts/build-app.sh that has no release yet.
+# To release, raise the version there and push it to main. The job makes the tag, such as v0.1.0, on that commit.
 # The app is signed ad hoc, as in ci, so the job needs no certificate and no secret.
 name: release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  release:
-    runs-on: xcode-27
-    timeout-minutes: 30
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      released: ${{ steps.version.outputs.released }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check the tag against the version
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version=$(sed -n 's/^version=//p' scripts/build-app.sh)
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "The tag $GITHUB_REF_NAME does not match the version $version in scripts/build-app.sh." >&2
-            exit 1
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+            echo "v$version is already released."
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
           fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+  release:
+    needs: check
+    if: needs.check.outputs.released == 'false'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: swift test
       - run: scripts/build-app.sh dmg
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "build/TouchBind-$VERSION.dmg" --title "TouchBind $VERSION" --generate-notes --verify-tag
+        run: gh release create "v$VERSION" "build/TouchBind-$VERSION.dmg" --target "$GITHUB_SHA" --title "TouchBind $VERSION" --generate-notes
