@@ -81,7 +81,8 @@ All parts are in `Sources/NativeTouch`.
 - **A new version on main makes the release.** When main gets a version in `scripts/build-app.sh` that has no release,
   the release workflow builds the dmg on a GitHub runner, makes the tag such as `v0.1.0`, and publishes the release,
   so a release does not depend on the machine of a person. The version lives only in the script,
-  so the tag and the version in the app cannot differ.
+  so the tag and the version in the app cannot differ. The release job runs in the `release` environment,
+  which only main can use and which waits for the approval of the maintainer, so a push alone does not publish.
 - **Diagnostics read the registry, not the device.** The HID properties are in the IORegistry, so the text is complete before
   the person grants Input Monitoring. The collection never opens a device and never reads a touch.
   It also adds two values that `Digitizer` holds, the result of the read of feature report 6 and the number of input reports
