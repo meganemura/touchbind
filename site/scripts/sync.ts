@@ -19,6 +19,8 @@ const pages = [
 
 // Starlight's language picker does the work of this line.
 const languageLine = "日本語: [README.ja.md](README.ja.md)";
+// The site shows the icon as its logo, and an HTML img path would not resolve under the site base.
+const iconLines = ['<img src="docs/icon.png" alt="" width="128">', ""];
 
 const japaneseChars = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}ー。、，．！？：；）」』】〕";
 const endsJapanese = new RegExp(`[${japaneseChars}]$`, "u");
@@ -43,6 +45,7 @@ console.log(`sync: ${rendered.length} pages`);
 
 function render(source: string, japanese: boolean): string {
   let lines = readFileSync(join(repoDir, source), "utf8").split("\n");
+  if (iconLines.every((line, i) => lines[i] === line)) lines = lines.slice(iconLines.length);
   const title = /^# (.+)$/.exec(lines[0])?.[1].trim();
   if (title === undefined) refuse(source, "its first line is not a `# ` heading", "start the README with `# TouchBind`; the page takes its title from it");
   lines = lines.slice(1).filter((line) => line !== languageLine);

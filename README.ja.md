@@ -1,3 +1,5 @@
+<img src="docs/icon.png" alt="" width="128">
+
 # TouchBind
 
 TouchBind は、USB のタッチパネルを macOS 27 のネイティブなタッチ機能 [Touch on Mac](https://developer.apple.com/touch-on-mac/) につなぎます。

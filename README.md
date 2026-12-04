@@ -1,3 +1,5 @@
+<img src="docs/icon.png" alt="" width="128">
+
 # TouchBind
 
 TouchBind connects a USB touch panel to [Touch on Mac](https://developer.apple.com/touch-on-mac/), the native touch of macOS 27.
