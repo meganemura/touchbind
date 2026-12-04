@@ -118,6 +118,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !fingers.isEmpty, !touching { startSequence() }
         touching = !fingers.isEmpty
         follow(live.update(fingers, at: now, size: mapping.displayBounds.size, fingerCounts: liveFingerCounts))
+        // While a swipe follows the hand, macOS gets no touches, so no app scrolls under it. The panel goes back at the first
+        // report with no finger, so the next touch reaches macOS.
+        digitizer.seize(!fingers.isEmpty && live.live != nil)
         if let swipe = swipes.update(fingers, at: now) { run(swipe) }
         if fingers.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + SwipeDetector.gap) { [weak self] in

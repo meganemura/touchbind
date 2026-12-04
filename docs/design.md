@@ -26,7 +26,12 @@ All parts are in `Sources/NativeTouch`.
   so the app does not have that path.
 - **One value for the lifecycle.** `Lifecycle` has no IOKit or AppKit calls. Its tests pin the order of the work:
   bind before the panel listens, keep the binding over a disconnect, and unbind when the display goes away.
-- **Listen, never seize.** macOS reads the touches. The app reads the same reports only to find taps for the Dock.
+- **Listen, and seize only while a swipe follows the hand.** macOS reads the touches, and the app reads the same reports
+  to find taps and swipes. macOS 27 gives the touches of the panel to the app under them on a path that no event tap sees,
+  so a page scrolled under a three-finger swipe. The trackpad keeps the touches of a swipe from apps.
+  So while a swipe follows the hand, `Digitizer` seizes the panel and macOS gets no touches. The panel goes back
+  at the first report with no finger. The panel sends only one such report, so macOS does not see the hand lift,
+  and the first touch after a swipe can act a little differently. The page can also move a little before the swipe begins.
 - **The listener matches the touch screen by any usage pair.** The primary usage keys show only the first top-level collection
   of an interface, so `Digitizer` uses `IOHIDDeviceConformsTo`, which checks every usage pair.
 - **Same taps as the previous app.** A test feeds random frames to `TapDetector` and to the gesture recognizer
@@ -59,8 +64,10 @@ All parts are in `Sources/NativeTouch`.
 - **A swipe between Spaces follows the hand.** The Dock moves a Space with the hand only for the gesture events
   of a trackpad, and macOS has no public API for them. So `DockSwipe` builds them: a dock control CGEvent that carries
   an IOHID fluid touch gesture, as macOS 27 reads it. The layout comes from open source projects that do the same,
-  and a test reads the event back through macOS. A move of the whole panel width is one Space, and a lift after a quarter
-  of a Space changes it. Because the format is private, Swipe Follows Fingers in the menu turns it off, and then
+  and a test reads the event back through macOS. The panel is much wider than a trackpad, so a move of half its width
+  is one Space. A lift after a quarter of a Space changes it, and so does a quick flick at the lift. A swipe up or down
+  opens Mission Control or App Exposé with the hand in the same way.
+  Because the format is private, Swipe Follows Fingers in the menu turns it off, and then
   the app posts the keyboard shortcut as before. It is also off when this macOS lacks one of the private functions.
 - **Log to os_log.** The app writes no log file. The log has state changes and gesture actions only, and never finger positions.
 - **Ad hoc signature by default.** The script picked the first Apple Development identity before,

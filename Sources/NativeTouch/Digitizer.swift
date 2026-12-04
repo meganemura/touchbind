@@ -1,5 +1,5 @@
-// The digitizer interface of the panel. The app only listens: macOS reads the touches itself,
-// and the app needs the reports only to find taps for the Dock. It never seizes the device.
+// The digitizer interface of the panel. The app listens: macOS reads the touches itself,
+// and the app needs the reports to find taps and swipes. It seizes the device only while a swipe follows the hand.
 // For the diagnostic info it keeps how the panel answered since launch, but never a finger position.
 import Foundation
 import IOKit.hid
@@ -36,6 +36,7 @@ final class Digitizer {
     private let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
     private var device: IOHIDDevice?
     private var isOpen = false
+    private var isSeized = false
     // IOKit can still hold the buffer when the device closes, so the buffer is never freed.
     private let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: bufferSize)
     private static let bufferSize = 512
@@ -77,10 +78,24 @@ final class Digitizer {
         readCertification(of: device)
     }
 
+    /// While seized, macOS gets no touches from the panel, so no app scrolls under a swipe. Only this app reads them.
+    func seize(_ on: Bool) {
+        guard let device, isOpen, on != isSeized else { return }
+        IOHIDDeviceClose(device, IOOptionBits(isSeized ? kIOHIDOptionsTypeSeizeDevice : kIOHIDOptionsTypeNone))
+        let result = IOHIDDeviceOpen(device, IOOptionBits(on ? kIOHIDOptionsTypeSeizeDevice : kIOHIDOptionsTypeNone))
+        guard result == kIOReturnSuccess else {
+            log("seize \(on): \(String(format: "0x%08x", UInt32(bitPattern: result)))")
+            if on { IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone)) }
+            return
+        }
+        isSeized = on
+    }
+
     func stop() {
         guard let device, isOpen else { return }
         IOHIDDeviceUnscheduleFromRunLoop(device, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
-        IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone))
+        IOHIDDeviceClose(device, IOOptionBits(isSeized ? kIOHIDOptionsTypeSeizeDevice : kIOHIDOptionsTypeNone))
+        isSeized = false
         isOpen = false
     }
 
