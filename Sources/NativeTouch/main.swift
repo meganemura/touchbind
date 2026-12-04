@@ -2,6 +2,7 @@
 // It touches the panel only with both permissions. The product name comes from the bundle, so a rename is one edit in the build script.
 import AppKit
 import IOKit.hid
+import ServiceManagement
 
 final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? ProcessInfo.processInfo.processName
@@ -120,6 +121,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if !canPress { menu.addItem(withTitle: "Allow Accessibility…", action: #selector(openAccessibility), keyEquivalent: "").target = self }
         }
         menu.addItem(.separator())
+        let launchAtLogin = menu.addItem(withTitle: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
+        launchAtLogin.target = self
+        launchAtLogin.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(withTitle: "Copy Diagnostic Info", action: #selector(copyDiagnosticInfo), keyEquivalent: "").target = self
         menu.addItem(withTitle: "About \(name)", action: #selector(showAbout), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit \(name)", action: #selector(NSApplication.terminate), keyEquivalent: "q")
@@ -127,6 +131,18 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openInputMonitoring() { openPrivacyPane("Privacy_ListenEvent") }
     @objc private func openAccessibility() { openPrivacyPane("Privacy_Accessibility") }
+
+    @objc private func toggleLaunchAtLogin() {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled { try service.unregister() } else { try service.register() }
+            log("launch at login: \(service.status == .enabled ? "on" : "off")")
+        } catch {
+            log("launch at login failed: \(error.localizedDescription)")
+        }
+        // macOS can hold a new login item until the person approves it in System Settings.
+        if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+    }
 
     /// For a person who reports another panel.
     @objc private func copyDiagnosticInfo() {

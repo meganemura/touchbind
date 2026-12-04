@@ -34,6 +34,7 @@ TouchBind needs no root access, no special entitlement and no driver.
 
 TouchBind lives in the menu bar. A filled hand shows that native touch is on.
 If the menu bar hides the icon, open the app again. It shows the menu, or the permission that is missing.
+To open TouchBind when you log in, click Launch at Login in its menu.
 
 After an update, macOS can ask for the two permissions again, because the ad hoc signature changes with each build.
 
