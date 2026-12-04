@@ -168,6 +168,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// so the pointer goes to the middle of the panel first when it is on another display.
     private static func movePointer(onto panel: CGRect?) {
         guard let panel, let pointer = CGEvent(source: nil)?.location, !panel.contains(pointer) else { return }
+        // The posted move reaches the Dock later than the swipe, so the warp moves the pointer at once.
+        CGWarpMouseCursorPosition(CGPoint(x: panel.midX, y: panel.midY))
         CGEvent(mouseEventSource: KeyboardShortcut.source, mouseType: .mouseMoved,
                 mouseCursorPosition: CGPoint(x: panel.midX, y: panel.midY), mouseButton: .left)?.post(tap: .cghidEventTap)
     }

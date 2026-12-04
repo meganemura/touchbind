@@ -54,7 +54,8 @@ All parts are in `Sources/NativeTouch`.
   A swipe gives no Dock tap, because `TapDetector` ignores a sequence with a second finger.
 - **The pointer goes to the panel before a swipe acts.** macOS moves the Spaces of the display under the pointer,
   and a touch does not move the pointer. So when the pointer is on another display, the app moves it to the middle
-  of the panel first. The pointer stays there after the swipe.
+  of the panel first. It warps the pointer, because a posted move can reach the Dock after the swipe. The pointer stays
+  there after the swipe.
 - **A swipe between Spaces follows the hand.** The Dock moves a Space with the hand only for the gesture events
   of a trackpad, and macOS has no public API for them. So `DockSwipe` builds them: a dock control CGEvent that carries
   an IOHID fluid touch gesture, as macOS 27 reads it. The layout comes from open source projects that do the same,
