@@ -7,6 +7,9 @@ enum Panel {
     static let productID = 0x0001
     /// A part of the localized name of the display of the panel.
     static let displayName = "PM161QT"
+    /// The feature report that the host must read before the panel sends multi-touch reports.
+    static let certificationReport: CFIndex = 6
+    static let certificationLength = 258
 }
 
 struct Contact: Equatable {
